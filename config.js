@@ -116,7 +116,7 @@ let default_config = {
   friend_load_more_content: '(点击)?展开好友动态',
   using_protect_content: '使用了保护罩',
   friend_list_max_scroll_down_time: 30,
-  friend_list_end_content: '.*没有更多了.*',
+  friend_list_end_content: '.*(没有更多了|本服务由支付宝提供).*',
   friend_list_countdown_timeout: 10000,
   can_collect_color_lower: '#008A31',
   can_collect_color_upper: '#6FDC90',
