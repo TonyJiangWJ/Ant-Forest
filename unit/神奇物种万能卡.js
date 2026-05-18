@@ -16,15 +16,19 @@ let logFloaty = singletonRequire('LogFloaty')
 let warningFloaty = singletonRequire('WarningFloaty')
 let NotificationHelper = singletonRequire('Notification')
 let ocrUtil = require('../lib/LocalOcrUtil.js')
+let bigModelVisionUtil = require('../lib/BigModelVisionUtil.js')
 let formatDate = require('../lib/DateUtil.js')
 // 神奇海洋专用通知id
 const NOTIFICATION_ID = config.notificationId * 10 + 2
 infoLog(['当前使用的OCR类型为：{} 是否启用：{}', ocrUtil.type, ocrUtil.enabled])
+infoLog(['当前使用的AI视觉识别类型为：{} 是否启用：{}', bigModelVisionUtil.type, bigModelVisionUtil.enabled])
 let unlocker = require('../lib/Unlock.js')
 // 回收图像资源
 let resourceMonitor = require('../lib/ResourceMonitor.js')(runtime, global)
 let SCALE_RATE = config.scaleRate
 let cvt = (v) => parseInt(v * SCALE_RATE)
+let bigModelVisionDisabled = !bigModelVisionUtil.enabled
+let bigModelVisionPrompt = '图片中间偏下是否存在一个关闭弹窗的按钮，如果有，给出它的点击位置。只需要返回关闭按钮的Tap坐标。'
 config.not_lingering_float_window = true
 config.sea_ball_region = config.sea_ball_region || [cvt(860), cvt(1350), cvt(140), cvt(160)]
 logInfo('======加入任务队列，并关闭重复运行的脚本=======')
@@ -352,8 +356,9 @@ function browseAds () {
     } else {
       automator.randomScrollUp()
     }
+    sleep(500)
     logFloaty.replaceLastLog('逛商品 剩余：' + limit + 's')
-    if (!closed) {
+    if (limit < 15 && !closed) {
       closed = checkAndCloseDialog()
     } else {
       end = widgetUtils.widgetWaiting('任务完成返回领奖', 1000)
@@ -363,16 +368,47 @@ function browseAds () {
 }
 
 function checkAndCloseDialog() {
-  LogFloaty.pushLog('检查是否有关闭弹窗按钮')
-  let centerCloseBtn = selector().clickable().filter(node => {
-    let bd = node.bounds()
-    return bd.width() / bd.height() == 1 && bd.centerX() >= config.device_width / 2 && bd.centerY() > config.device_height / 2
-  }).findOne(1000)
-  if (centerCloseBtn) {
-    LogFloaty.pushLog('找到关闭弹窗按钮')
-    centerCloseBtn.click()
+  logFloaty.pushLog('检查是否有关闭弹窗按钮')
+  if (bigModelVisionDisabled) {
+    debugInfo('AI视觉识别已禁用，跳过关闭按钮识别')
+    return false
+  }
+  let screen = commonFunctions.captureScreen()
+  if (!screen) {
+    warnInfo('获取截图失败，无法通过AI识别关闭按钮')
+    return false
+  }
+  let detectRegion = [0, config.device_height * 0.35, config.device_width, config.device_height * 0.65]
+  debugInfo(['尝试通过AI识别关闭按钮，识别区域：{}', JSON.stringify(detectRegion)])
+  let result = null
+  try {
+    result = bigModelVisionUtil.requestImage(screen, bigModelVisionPrompt, {
+      region: detectRegion,
+      timeout: 45,
+      model: 'autoglm-phone'
+    })
+  } catch (e) {
+    warnInfo(['AI视觉识别关闭按钮异常，自动禁用：{}', e])
+    bigModelVisionDisabled = true
+    return false
+  }
+  if (!result) {
+    warnInfo('AI视觉识别关闭按钮无返回结果，自动禁用')
+    bigModelVisionDisabled = true
+    return false
+  }
+  if (!result.success) {
+    warnInfo(['AI视觉识别关闭按钮失败，自动禁用，错误信息：{} 状态码：{}', result.error || '', result.statusCode || ''])
+    bigModelVisionDisabled = true
+    return false
+  }
+  if (result.coordinates) {
+    debugInfo(['AI识别到关闭按钮坐标：{}', JSON.stringify(result.coordinates)])
+    automator.click(result.coordinates.x, result.coordinates.y)
     return true
   }
+  warnInfo(['AI视觉识别未提取到关闭按钮坐标，自动禁用，响应文本：{}', result.content])
+  bigModelVisionDisabled = true
   return false
 }
 

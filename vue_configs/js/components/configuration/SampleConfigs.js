@@ -121,7 +121,7 @@ const MagicSeaConfig = {
         force_sea_auto_click: true,
         ai_type: 'kimi',// kimi、chatgml or empty
         kimi_api_key: '',
-        chatgml_api_key: '',
+        chatglm_api_key: '',
       },
       validations: {
         sea_ocr_region: VALIDATOR.REGION,
@@ -227,7 +227,7 @@ const MagicSeaConfig = {
     <tip-block>AI类型可选：kimi、chatgml 留空或者乱填使用默认弱智AI. chatgml速度较快但后期可能需要付费，他和kimi之间的正确率各有优劣，请自行选择</tip-block>
     <van-field v-model="configs.ai_type" label="AI类型" label-width="14em" type="text" placeholder="留空使用默认配置" input-align="right"/>
     <van-field v-model="configs.kimi_api_key" label="KIMI密钥" label-width="14em" type="text" placeholder="留空使用默认AI接口" input-align="right"/>
-    <van-field v-model="configs.chatgml_api_key" label="智谱清言密钥" label-width="14em" type="text" placeholder="留空使用默认AI接口" input-align="right"/>
+    <van-field v-model="configs.chatglm_api_key" label="智谱清言密钥" label-width="14em" type="text" placeholder="留空使用默认AI接口" input-align="right"/>
   </div>
   `
 }

@@ -21,7 +21,7 @@ logInfo('======加入任务队列，并关闭重复运行的脚本=======')
 runningQueueDispatcher.addRunningTask()
 let ai_type = config.ai_type || 'kimi'
 let kimi_api_key = config.kimi_api_key
-let chatgml_api_key = config.chatgml_api_key
+let chatglm_api_key = config.chatglm_api_key
 // 注册自动移除运行中任务
 commonFunctions.registerOnEngineRemoved(function () {
   config.resetBrightness && config.resetBrightness()
@@ -82,7 +82,7 @@ let btns = [
     text: 'AI答题',
     onClick: function () {
       logFloaty.pushLog('请手动打开答题界面再执行，否则无法识别答案')
-      let key = ai_type === 'kimi' ? kimi_api_key : chatgml_api_key
+      let key = ai_type === 'kimi' ? kimi_api_key : chatglm_api_key
       if (!key) {
         logFloaty.pushLog('推荐去KIMI开放平台申请API Key并在可视化配置中进行配置')
         logFloaty.pushLog('否则免费接口这个智障AI经常性答错')
@@ -108,13 +108,13 @@ let btns = [
         logFloaty.pushLog('默认类型无需API')
         return
       }
-      let key = ai_type === 'kimi' ? kimi_api_key : chatgml_api_key
+      let key = ai_type === 'kimi' ? kimi_api_key : chatglm_api_key
       let input = rawInput("请输入" + ai_type + " API Key", key);
       if (input) {
         if (ai_type === 'kimi') {
           kimi_api_key = input
         } else if (ai_type === 'chatgml') {
-          chatgml_api_key = input
+          chatglm_api_key = input
         }
         logFloaty.pushLog('已保存 ' + ai_type + ' API Key')
       } else {

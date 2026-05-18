@@ -238,6 +238,7 @@ let default_config = {
   ai_type: 'kimi',// 可选 kimi、chatgml
   kimi_api_key: '',
   chatgml_api_key: '',
+  chatglm_api_key: '',
   // 代码版本
   code_version: 'v1.5.5.4',
   notificationId: 133,
@@ -282,6 +283,11 @@ config.resetConfigsIfNeeded(resetFlag, [
   'home_ui_content',
   'stroll_end_ui_content',
 ]);
+
+// glm配置复制
+if (config.chatgml_api_key && !config.chatglm_api_key) {
+  config.chatglm_api_key = config.chatgml_api_key
+}
 
 // 蚂蚁森林 排行榜校验区域配置
 (() => {
