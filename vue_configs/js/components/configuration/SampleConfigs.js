@@ -276,6 +276,8 @@ const CollectConfig = {
       configs: {
         // 开启yolo目标检测
         detect_ball_by_yolo: true,
+        // yolo26端到端
+        using_yolo_end2end: true,
         yolo_confidence: 0.7,
         no_friend_list_countdown: true,
         is_cycle: true,
@@ -421,6 +423,7 @@ const CollectConfig = {
            打开启用开发模式，打开是否保存YOLO训练用数据 然后关闭开发模式。运行一段时间后将resources/trainData目录打包发送给开发者，进行进一步训练以便提高模型识别精度</tip-block>
         <tip-block>运行 独立工具/YOLOJ检测.js 可以查看模型识别效果</tip-block>
         <switch-cell title="使用YOLO模型识别检测元素" v-model="configs.detect_ball_by_yolo" />
+        <switch-cell v-if="configs.detect_ball_by_yolo" title="使用YOLO26端到端模型" v-model="configs.using_yolo_end2end" />
         <tip-block>留空使用默认值即可</tip-block>
         <number-field v-if="configs.detect_ball_by_yolo" v-model="configs.yolo_confidence" label="yolo可信度过滤(0-1)" label-width="12em" placeholder="请输入0-1" ></number-field>
         <tip-block>注意 进入组队模式无法识别倒计时，请主动开启永不停止</tip-block>

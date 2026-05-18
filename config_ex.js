@@ -43,6 +43,8 @@ let commonDefaultConfig = {
   save_yolo_train_data: false,
   // 是否开启YOLO识别
   detect_by_yolo: false,
+  // 是否使用YOLO26 端到端模型
+  using_yolo_end2end: false,
   // 解锁时是否校验设备姿态
   check_device_posture: false,
   // 是否同时校验距离传感器

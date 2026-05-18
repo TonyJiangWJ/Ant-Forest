@@ -2,7 +2,7 @@
  * @Author: TonyJiangWJ
  * @Date: 2019-12-09 20:42:08
  * @Last Modified by: TonyJiangWJ
- * @Last Modified time: 2025-12-20 17:28:38
+ * @Last Modified time: 2026-04-19 23:19:44
  * @Description: 
  */
 require('./lib/Runtimes.js')(global)
@@ -163,9 +163,10 @@ let default_config = {
   yolo_shape_size: 320,
   yolo_confidence_threshold: 0.5,
   yolo_model_path: '/config_data/forest_lite.onnx',
+  yolo26_model_path: '/config_data/forest_lite_yolo26.onnx',
   yolo_labels: ['cannot', 'collect', 'countdown', 'help_revive', 'item', 'tree', 'water', 'waterBall',
     'stroll_btn', 'sea_ball', 'sea_garbage', 'backpack', 'gift', 'magic_species', 'one_key', 'patrol_ball',
-    'reward', 'sea_ocr', 'energy_ocr', 'cooperation'],
+    'reward', 'sea_ocr', 'energy_ocr', 'cooperation', 'close_icon', 'shield'],
   hough_param1: 30,
   hough_param2: 30,
   hough_min_radius: null,
@@ -200,7 +201,8 @@ let default_config = {
   github_latest_url: 'https://api.github.com/repos/TonyJiangWJ/Ant-Forest/releases/latest',
   gitee_relase_url: 'https://gitee.com/api/v5/repos/TonyJiangWJ/Ant-Forest/releases/latest',
   history_tag_url: 'https://api.github.com/repos/TonyJiangWJ/Ant-Forest/tags',
-  yolo_onnx_model_url: 'https://tonyjiang.hatimi.top/autojs/onnx_model/forest_lite_v2.onnx',
+  yolo_onnx_model_url: 'https://tonyjiang.hatimi.top/autojs/onnx_model/forest_lite_v3.onnx',
+  yolo_end2end_onnx_model_url: 'https://tonyjiang.hatimi.top/autojs/onnx_model/forest_lite_v3_e2e.onnx',
   gitee_package_prefix: 'Ant-Forest-',
   gitee_package_url: 'https://gitee.com/TonyJiangWJ/Ant-Forest/raw/release_pkgs/',
   release_access_token: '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',
