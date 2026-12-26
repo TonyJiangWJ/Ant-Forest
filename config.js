@@ -251,7 +251,7 @@ let default_config = {
   // Agent 配置整对象加密保存，与独立答题和视觉凭证隔离。
   agent_settings: require('./lib/agent/Settings.js').resolve(),
   // 代码版本
-  code_version: 'v1.6.0.alpha4',
+  code_version: 'v1.6.0',
   notificationId: 133,
   notificationChannelId: 'ant_forest_channel_id',
   notificationChannel: '蚂蚁森林通知',
