@@ -98,6 +98,49 @@ let mixin_methods = {
   }
 }
 
+// 显式保存页面共用离开锁；传统配置页不使用此 mixin，继续销毁保存。
+let mixin_explicit_leave = {
+  data: function () { return { leaveDialog: false, leaveResolve: null } },
+  methods: {
+    confirmLeave: function () {
+      if (this.saving || this.savingProfile || this.leaveResolve) return Promise.resolve(false)
+      if (!this.dirty && !this.isDirty) return Promise.resolve(true)
+      this.leaveDialog = true
+      return new Promise(resolve => { this.leaveResolve = resolve })
+    },
+    finishLeave: function (allow) {
+      this.leaveDialog = false
+      let resolve = this.leaveResolve
+      this.leaveResolve = null
+      if (resolve) resolve(allow)
+    },
+    saveAndLeave: function () {
+      return Promise.resolve().then(() => this.save ? this.save() : this.saveProfile()).then(result => {
+        this.finishLeave((result === true || !!(result && result.success)) && !this.dirty && !this.isDirty)
+      }, () => this.finishLeave(false))
+    },
+    discardAndLeave: function () { this.restoreSavedDraft(); this.finishLeave(true) },
+    cancelLeave: function () { this.finishLeave(false) }
+  },
+  mounted: function () { this.$root.explicitConfigPage = this },
+  beforeDestroy: function () {
+    this.finishLeave(false)
+    if (this.$root.configFieldsOwner === this) {
+      this.$store.commit('clearConfig')
+      this.$root.configFieldsOwner = null
+    }
+    if (this.$root.explicitConfigPage === this) this.$root.explicitConfigPage = null
+  }
+}
+Vue.component('config-leave-dialog', {
+  props: { value: Boolean, saving: Boolean },
+  template: `<van-dialog :value="value" title="存在未保存修改" :show-confirm-button="false" :show-cancel-button="false" :close-on-click-overlay="false" :close-on-popstate="false" class="config-leave-dialog">
+    <van-button block :loading="saving" :disabled="saving" @click="$emit('save')">保存并离开</van-button>
+    <van-button block :disabled="saving" @click="$emit('discard')">不保存离开</van-button>
+    <van-button block :disabled="saving" @click="$emit('cancel')">取消</van-button>
+  </van-dialog>`
+})
+
 let mixin_common = {
   mixins: [mixin_methods],
   data: function () {
@@ -113,6 +156,7 @@ let mixin_common = {
       this.doSaveConfigs()
     },
     persistCurrentFields: function () {
+      this.$root.configFieldsOwner = this
       this.$store.commit('setCurrentFields', Object.keys(this.configs))
       let _this = this
       this.$store.commit('setConfigChangedCallback', () => _this.loadConfigs())
@@ -184,7 +228,10 @@ let mixin_common = {
   destroyed () {
     console.log('保存当前界面配置')
     this.saveConfigs()
-    this.$store.commit('clearConfig')
+    if (this.$root.configFieldsOwner === this) {
+      this.$store.commit('clearConfig')
+      this.$root.configFieldsOwner = null
+    }
   }
 }
 
@@ -784,7 +831,7 @@ Vue.component('number-field', resolve => {
       return {
         innerValue: (() => {
           if (this.isNotEmpty(this.value)) {
-            if (typeof v === 'string') {
+            if (typeof this.value === 'string') {
               this.$emit('change', parseFloat(this.value))
             }
             return parseFloat(this.value)

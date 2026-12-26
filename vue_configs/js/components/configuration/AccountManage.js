@@ -169,22 +169,22 @@ const AlipayAccountManage = {
   template: `
   <div>
     <van-cell-group>
-      <!--<switch-cell :title="getLabelByConfigKey('enable_multi_account')" v-model="configs.enable_multi_account" />-->
+      <!--<switch-cell data-config-anchor="cfg-accounts-enable_multi_account" :title="getLabelByConfigKey('enable_multi_account')" v-model="configs.enable_multi_account" />-->
       <tip-block>当多个账号的名称匹配相同时，需要通过头像来区分主账号，不过还是建议使用邮箱登录来增加区分度而不是手机号登录。</tip-block>
       <van-cell :title="getLabelByConfigKey('main_account')" :value="configs.main_account" >
         <template #right-icon v-if="configs.main_account">
-          <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="changeAccount">切换账号</van-button>
-          <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="getAvatar">自动提取头像</van-button>
+          <van-button data-config-anchor="cfg-accounts-changeaccount" style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="changeAccount">切换账号</van-button>
+          <van-button data-config-anchor="cfg-accounts-getavatar" style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="getAvatar">自动提取头像</van-button>
         </template>
       </van-cell>
-      <base64-image-viewer title="主账号头像" v-model="configs.main_account_avatar"/>
-      <switch-cell :title="getLabelByConfigKey('watering_main_account')" v-model="configs.watering_main_account" />
+      <base64-image-viewer data-config-anchor="cfg-accounts-main_account_avatar" title="主账号头像" v-model="configs.main_account_avatar"/>
+      <switch-cell data-config-anchor="cfg-accounts-watering_main_account" :title="getLabelByConfigKey('watering_main_account')" v-model="configs.watering_main_account" />
       <template v-if="configs.watering_main_account">
        <tip-block>默认使用大号昵称查找大号入口，如果小号首页无法找到大号则无法进行浇水，请自行获取userId以确保百分百跳转大号</tip-block>
-        <switch-cell :title="getLabelByConfigKey('to_main_by_user_id')" v-model="configs.to_main_by_user_id" />
+        <switch-cell data-config-anchor="cfg-accounts-to_main_by_user_id" :title="getLabelByConfigKey('to_main_by_user_id')" v-model="configs.to_main_by_user_id" />
         <template v-if="configs.to_main_by_user_id">
           <tip-block>使用神秘代码直接跳转大号界面，需要获取大号的USER_ID，为2088开头的字符串，可以登录网页版支付宝，然后进入个人首页，右键查看网页源代码，搜索2088即可找到。关闭或者为空则会使用控件方式直接查找大号</tip-block>
-          <van-field v-model="configs.main_userid" :label="getLabelByConfigKey('main_userid')" label-width="10em" placeholder="输入2088开头的userId" type="text" input-align="right" />
+          <van-field data-config-anchor="cfg-accounts-main_userid" v-model="configs.main_userid" :label="getLabelByConfigKey('main_userid')" label-width="10em" placeholder="输入2088开头的userId" type="text" input-align="right" />
         </template>
         <van-cell :title="getLabelByConfigKey('watering_main_at')">
           <template #right-icon>
@@ -199,13 +199,13 @@ const AlipayAccountManage = {
       工具脚本
     </van-divider>
     <tip-block>一键操作，或者对相应文件设置每日定时任务</tip-block>
-    <tip-block><van-button plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeWatering">执行</van-button>unit/循环切换小号并大号浇水.js{{timedUnit4|displayTime}}</tip-block>
-    <tip-block><van-button plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeCollect">执行</van-button>unit/循环切换小号并收集能量.js{{timedUnit1|displayTime}}</tip-block>
-    <tip-block><van-button plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeRain">执行</van-button>unit/循环切换小号并执行能量雨收集.js{{timedUnit2|displayTime}}</tip-block>
-    <tip-block><van-button plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeWalking">执行</van-button>unit/循环切换小号用于同步数据.js{{timedUnit3|displayTime}}</tip-block>
+    <tip-block><van-button data-config-anchor="cfg-accounts-executewatering" plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeWatering">执行</van-button>unit/循环切换小号并大号浇水.js{{timedUnit4|displayTime}}</tip-block>
+    <tip-block><van-button data-config-anchor="cfg-accounts-executecollect" plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeCollect">执行</van-button>unit/循环切换小号并收集能量.js{{timedUnit1|displayTime}}</tip-block>
+    <tip-block><van-button data-config-anchor="cfg-accounts-executerain" plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeRain">执行</van-button>unit/循环切换小号并执行能量雨收集.js{{timedUnit2|displayTime}}</tip-block>
+    <tip-block><van-button data-config-anchor="cfg-accounts-executewalking" plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeWalking">执行</van-button>unit/循环切换小号用于同步数据.js{{timedUnit3|displayTime}}</tip-block>
     <van-divider content-position="left">
       管理账号
-      <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="addAccount">增加</van-button>
+      <van-button data-config-anchor="cfg-accounts-addaccount" style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="addAccount">增加</van-button>
     </van-divider>
     <tip-block>多账号管理，用于自动执行小号收集、浇水、能量雨、同步设备步数等</tip-block>
     <tip-block>配置账号切换界面的脱敏账号和昵称并勾选一个主账号（左滑可修改或删除）</tip-block>
@@ -229,8 +229,8 @@ const AlipayAccountManage = {
       </van-cell-group>
     </van-radio-group>
     <van-dialog v-model="showAddAccountDialog" title="增加账号" show-cancel-button @confirm="confirmAction" :get-container="getContainer">
-    <van-field v-model="newAccountName" placeholder="请输入账号昵称，用于能量雨赠送" label="昵称" />
-      <van-field v-model="newAccount" placeholder="请输入带星号的脱敏账号名称" label="账号名" />
+    <van-field data-config-anchor="cfg-accounts-newaccountname" v-model="newAccountName" placeholder="请输入账号昵称，用于能量雨赠送" label="昵称" />
+      <van-field data-config-anchor="cfg-accounts-newaccount" v-model="newAccount" placeholder="请输入带星号的脱敏账号名称" label="账号名" />
     </van-dialog>
   </div>
   `

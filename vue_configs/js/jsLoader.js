@@ -11,6 +11,9 @@ const loadJsList = [
   './js/components/configuration/CommonConfigs.js',
   './js/components/configuration/AdvanceConfigs.js',
   './js/components/configuration/QuestionAnswer.js',
+  './js/components/configuration/AgentConfig.js',
+  './js/components/configuration/AIServiceConfig.js',
+  './js/components/configuration/AgentWorkflowConfig.js',
   './js/components/configuration/SampleConfigs.js',
   './js/components/configuration/WidgetConfigs.js',
   './js/components/configuration/AccountManage.js',
@@ -25,6 +28,9 @@ const loadJsList = [
  */
 const mainJsList = [
   './js/configLabels.js',
+  './js/configSearchIndex.js',
+  './js/components/configSearchTarget.js',
+  './js/components/configuration/ConfigSearch.js',
   './js/routerIndex.js',
   './js/store.js',
   './js/app.js',
@@ -47,11 +53,7 @@ appendJs('./js/components/common.js')
     })
   })
 
-// 加载CSS
-const cssList = [
-  'https://fastly.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css',
-]
-cssList.forEach((css) => appendCss(css))
+// CSS 在 index.html 中按 Bootstrap → Vant → style.css 固定级联顺序，勿在此异步追加。
 
 //===============
 
@@ -100,7 +102,7 @@ function appendJs (url) {
  * 按顺序同步加载
  */
 async function syncAppendJs (jsList) {
-  for (var i = 0; i < jsList.length; i++) {
+  for (let i = 0; i < jsList.length; i++) {
     console.log('同步加载：', jsList[i])
     await appendJs(jsList[i])
   }
