@@ -1,0 +1,81 @@
+{
+  "taskId": "default",
+  "name": "默认规则任务",
+  "enabled": true,
+  "runtime": {
+    "maxRounds": 10,
+    "maxNoProgressRounds": 5
+  },
+  "maxRounds": 10,
+  "tools": [
+    "state.observe",
+    "accessibility.find",
+    "ocr.recognize",
+    "vision.recognize",
+    "action.tap",
+    "action.swipe",
+    "action.back",
+    "action.home"
+  ],
+  "observe": {
+    "includeOcr": true,
+    "includeAccessibility": true,
+    "includeVision": false
+  },
+  "perception": {
+    "mode": "local_first",
+    "primary": "local",
+    "fallback": "vlm",
+    "minConfidence": 0.55,
+    "vlmFallbackMinConfidence": 0.55,
+    "timeout": 45000,
+    "fallbackWhen": [
+      "local_unknown",
+      "local_no_actionable_target",
+      "local_conflict"
+    ]
+  },
+  "stages": [
+    {
+      "id": "default",
+      "name": "默认阶段",
+      "allowedTools": [
+        "state.observe",
+        "accessibility.find",
+        "ocr.recognize",
+        "vision.recognize",
+        "action.tap",
+        "action.swipe",
+        "action.back",
+        "action.home"
+      ],
+      "expectedPageTypes": [
+        "unknown"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          {
+            "type": "pageTypeChanged"
+          }
+        ]
+      }
+    }
+  ],
+  "guardrails": {
+    "maxRounds": 10,
+    "maxRecoveryAttempts": 3,
+    "maxSameActionRepeats": 2,
+    "maxSameCoordinateRepeats": 2,
+    "maxConsecutiveNoTask": 3,
+    "forbidden": []
+  },
+  "recovery": {},
+  "completion": {
+    "successWhen": [
+      "pageType == all_done"
+    ],
+    "failWhen": [
+      "round >= maxRounds"
+    ]
+  }
+}

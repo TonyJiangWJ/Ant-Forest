@@ -1,0 +1,23 @@
+const fs = require('fs')
+const path = require('path')
+function ok (value, message) { if (!value) throw new Error(message) }
+const root = path.resolve(__dirname, '..', '..')
+const source = fs.readFileSync(path.join(root, '独立工具', 'Agent自动化助手.js'), 'utf8')
+const configIndex = source.indexOf("require('../config.js')(runtime, global)")
+const reloadIndex = source.indexOf('config.loadAgentSettings()')
+const gateIndex = source.indexOf('agentSettings.enabled !== true')
+const singletonIndex = source.indexOf('SingletonRequirer.js')
+const queueIndex = source.indexOf('addRunningTask()')
+ok(configIndex >= 0 && reloadIndex > configIndex && gateIndex > reloadIndex && gateIndex < singletonIndex && gateIndex < queueIndex, 'bootstrap 门禁必须早于服务加载和加入队列')
+ok(/if \(agentSettings\.enabled !== true\)[\s\S]{0,150}exit\(\)/.test(source), 'bootstrap 关闭时必须直接退出')
+const startIndex = source.indexOf('function startAgentTask ()')
+const profileIndex = source.indexOf('selectTaskProfile()', startIndex)
+const dynamicReloadIndex = source.indexOf('config.loadAgentSettings()', startIndex)
+const dynamicGateIndex = source.indexOf('latestAgentSettings.enabled !== true', startIndex)
+ok(dynamicReloadIndex > startIndex && dynamicGateIndex > dynamicReloadIndex && dynamicGateIndex < profileIndex, '开始任务二次门禁必须重载 Settings 并早于 Profile 选择')
+ok(!/config\.agent_enabled|latestAgentConfig\.agent_enabled/.test(source), '入口不得恢复旧平铺开关')
+for (const name of ['自动执行活力值任务.js', '自动执行神奇海洋任务.js']) {
+  const ruleSource = fs.readFileSync(path.join(root, '独立工具', name), 'utf8')
+  ok(ruleSource.indexOf('agent_enabled') < 0 && ruleSource.indexOf('agent_brain_llm_enabled') < 0, '规则入口不得读取 Agent/Brain 开关')
+}
+console.log('Agent开关门禁测试通过')

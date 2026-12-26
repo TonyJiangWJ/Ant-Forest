@@ -1,0 +1,69 @@
+{
+  "taskId": "default",
+  "name": "默认 Agent 任务",
+  "enabled": true,
+  "experience": {
+    "enabled": false,
+    "maxResults": 3,
+    "minScore": 60
+  },
+  "runtime": {
+    "mode": "hybrid",
+    "maxRounds": 10,
+    "maxNoProgressRounds": 5
+  },
+  "goal": "根据用户输入完成移动端自动化任务",
+  "maxRounds": 10,
+  "tools": [
+    "state.observe",
+    "accessibility.find",
+    "ocr.recognize",
+    "vision.recognize",
+    "action.tap",
+    "action.swipe",
+    "action.back",
+    "action.home"
+  ],
+  "observe": {
+    "includeOcr": true,
+    "includeAccessibility": true,
+    "includeVision": false
+  },
+  "perception": {
+    "mode": "local_first",
+    "primary": "local",
+    "fallback": "vlm",
+    "minConfidence": 0.55,
+    "vlmFallbackMinConfidence": 0.55,
+    "timeout": 45000,
+    "fallbackWhen": ["local_unknown", "local_no_actionable_target", "local_conflict"]
+  },
+  "stages": [{
+    "id": "default",
+    "name": "默认阶段",
+    "allowedTools": ["state.observe", "accessibility.find", "ocr.recognize", "vision.recognize", "action.tap", "action.swipe", "action.back", "action.home"],
+    "expectedPageTypes": ["unknown"],
+    "expectedEffects": {
+      "anyOf": [{ "type": "pageTypeChanged" }]
+    }
+  }],
+  "guardrails": {
+    "maxRounds": 10,
+    "maxRecoveryAttempts": 3,
+    "maxSameActionRepeats": 2,
+    "maxSameCoordinateRepeats": 2,
+    "maxConsecutiveNoTask": 3,
+    "forbidden": []
+  },
+  "recovery": {},
+  "completion": {
+    "successWhen": ["pageType == all_done"],
+    "failWhen": ["round >= maxRounds"]
+  },
+  "prompts": {
+    "system": "你是移动端自动化任务规划大脑。你不能直接操作屏幕，必须通过工具调用完成任务。输出必须是可解析 JSON。",
+    "workflow": [],
+    "success": "如果页面状态表明用户目标已完成，则输出 finish.success=true。",
+    "retry": "如果动作后页面无变化，先重新观察，再更换查找方式或调整参数。"
+  }
+}
