@@ -37,6 +37,9 @@ ui.layout(
 )
 let mainScriptPath = FileUtils.getRealMainScriptPath(true)
 let indexFilePath = "file://" + mainScriptPath + "/vue_configs/index.html"
+if (config.parseExecArgv().aiServiceConfig === true) {
+  indexFilePath += '#/config/ai-service'
+}
 let loadingFilePath = "file://" + mainScriptPath + "/vue_configs/loading.html"
 let errorFilePath = "file://" + mainScriptPath + "/vue_configs/error.html"
 
@@ -80,6 +83,24 @@ params.width = config.device_width;
 ui.loadingWebview.setLayoutParams(params);
 let bridgeHandlerBuilder = require('./lib/BridgeHandler.js')
 let loadSuccess = false
+let androidBackSerial = 0
+let androidBackRequests = {}
+
+function claimAndroidBack (data, callbackId) {
+  // 与超时降级在 UI 线程争用同一个一次性请求，先获所有权者唯一执行。
+  ui.run(function () {
+    let request = data && androidBackRequests[data.requestId]
+    let accepted = !!request && data.deadline === request.deadline && new Date().getTime() < request.deadline
+    if (accepted) {
+      delete androidBackRequests[data.requestId]
+      clearTimeout(request.timer)
+    }
+    postMessageToWebView({ callbackId: callbackId, data: {
+      requestId: data && data.requestId, accepted: accepted
+    } })
+    if (accepted && data.handled !== true) handleOriginalBackPressed()
+  })
+}
 /**/
 postMessageToWebView = prepareWebView(ui.webview, {
   // 内部跳转的地址
@@ -88,7 +109,11 @@ postMessageToWebView = prepareWebView(ui.webview, {
   mainScriptPath: mainScriptPath,
   indexFilePath: indexFilePath,
   // 延迟注册
-  bridgeHandler: () => bridgeHandlerBuilder(postMessageToWebView),
+  bridgeHandler: () => {
+    let handlers = bridgeHandlerBuilder(postMessageToWebView)
+    handlers.claimAndroidBack = claimAndroidBack
+    return handlers
+  },
   onPageFinished: () => {
     log('页面加载完毕')
     registerSensors()
@@ -122,22 +147,37 @@ setTimeout(function () {
 // ---------------------
 
 let timeout = null
-ui.emitter.on('back_pressed', (e) => {
-  if (ui.webview.canGoBack()) {
-    ui.webview.goBack()
-    e.consumed = true
-    return
-  }
+function handleOriginalBackPressed () {
+  // 配置路由由 H5 消费；WebView 的 hash 历史可能在首页重新打开 AI 页面。
+  // H5 无响应时仍保留双击退出，但不猜测其路由或未保存草稿。
   // toastLog('触发了返回')
   if (timeout == null || timeout < new Date().getTime()) {
-    e.consumed = true
     toastLog('再按一次退出')
     // 一秒内再按一次
     timeout = new Date().getTime() + 1000
   } else {
     sensors.unregisterAll()
     toastLog('再见~')
+    activity.finish()
   }
+}
+
+ui.emitter.on('back_pressed', (e) => {
+  e.consumed = true
+  let requestId = ++androidBackSerial
+  let request = { deadline: new Date().getTime() + 300 }
+  androidBackRequests[requestId] = request
+  request.timer = setTimeout(() => {
+    ui.run(function () {
+      if (androidBackRequests[requestId] !== request) return
+      delete androidBackRequests[requestId]
+      handleOriginalBackPressed()
+    })
+  }, 300)
+  // evaluateJavascript 的返回回调不代表执行所有权；仅 claim 回执允许 H5 产生副作用。
+  postMessageToWebView({ functionName: 'onAndroidBack', data: {
+    requestId: requestId, deadline: request.deadline
+  } })
 })
 
 let gravitySensor = null

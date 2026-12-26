@@ -86,8 +86,15 @@ let default_config = {
   change_to_personal: '切换为组队版',
   group_mode_info: '.*排名奖.*|切换为组队版',
   rain_entry_content: '.*能量雨.*',
-  rain_start_content: '再来一次|立即开启',
-  rain_end_content: '.*去蚂蚁森林看看.*',
+  rain_start_content: '开始拯救绿色能量|再来一次|立即开启|开始能量.*',
+  rain_end_content: '.*(去蚂蚁森林看看|送TA|能量拯救日榜|送好友机会|今日累计获取).*',
+  rain_send_chance_content: '送TA机会',
+  rain_more_friend_content: '更多好友',
+  rain_open_confirm_content: '^打开$',
+  rain_page_ready_content: '.*(返回蚂蚁森林|本场机会由好友|去蚂蚁森林看看|找更多能量).*',
+  rain_verify_content: '.*请进行验证|服务器开小差了.*',
+  rain_close_vibrate_content: '关闭震动',
+  rain_open_vibrate_content: '打开震动|开启震动',
   send_chance_to_friend: '',
   timeout_rain_find_friend: 3000,
   rain_click_top: 400,
@@ -237,12 +244,14 @@ let default_config = {
   use_multiplier_card: false,
   // 倍增卡使用时段
   multiplier_card_using_time_ranges: '00:00-00:10',
-  ai_type: 'kimi',// 可选 kimi、chatgml
-  kimi_api_key: '',
+  ai_request_config: require('./lib/AIRequestConfig.js').getDefaults(),
+  // 独立视觉仍使用智谱 Key 及其历史别名。
   chatgml_api_key: '',
   chatglm_api_key: '',
+  // Agent 配置整对象加密保存，与独立答题和视觉凭证隔离。
+  agent_settings: require('./lib/agent/Settings.js').resolve(),
   // 代码版本
-  code_version: 'v1.5.5.4',
+  code_version: 'v1.6.0.alpha4',
   notificationId: 133,
   notificationChannelId: 'ant_forest_channel_id',
   notificationChannel: '蚂蚁森林通知',
@@ -254,7 +263,7 @@ let default_config = {
 }
 
 // 更新后需要强制执行的标记
-let resetFlag = 'updated_temp_flag_1551'
+let resetFlag = 'updated_temp_flag_160a4'
 default_config[resetFlag] = true
 
 let CONFIG_STORAGE_NAME = 'ant_forest_config_fork_version'
@@ -264,6 +273,12 @@ let PROJECT_NAME = '蚂蚁森林能量收集'
 let config = require('./config_ex.js')(default_config, {
   CONFIG_STORAGE_NAME, PROJECT_NAME,
   no_cache_configs: ['qq_group_url', 'yolo_onnx_model_url'],
+  securityFields: [
+    'ai_request_config',
+    'agent_settings',
+    'chatglm_api_key',
+    'chatgml_api_key'
+  ]
 })
 
 config.exportIfNeeded(module, (key, value) => {
@@ -281,9 +296,10 @@ config.prepareImageConfig([
 
 // 重置配置
 config.resetConfigsIfNeeded(resetFlag, [
-  'group_mode_info',
-  'home_ui_content',
-  'stroll_end_ui_content',
+  'rain_page_ready_content',
+  'rain_start_content',
+  'rain_end_content',
+  'rain_open_vibrate_content'
 ]);
 
 // glm配置复制
