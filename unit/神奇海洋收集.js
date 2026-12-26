@@ -1,5 +1,6 @@
 let { config } = require('../config.js')(runtime, global)
 // config.buddha_like_mode = false
+// config.detect_by_yolo = false
 let singletonRequire = require('../lib/SingletonRequirer.js')(runtime, global)
 let { logInfo, errorInfo, warnInfo, debugInfo, infoLog, debugForDev, clearLogFile, flushAllLogs } = singletonRequire('LogUtils')
 let floatyInstance = singletonRequire('FloatyUtil')
@@ -221,11 +222,7 @@ if (executeByTimeTask || executeArguments.executeByDispatcher) {
       text: 'AI答题',
       onClick: function () {
         logFloaty.pushLog('请手动打开答题界面再执行，否则无法识别答案')
-        if (!config.kimi_api_key) {
-          logFloaty.pushLog('推荐去KIMI开放平台申请API Key并在可视化配置中进行配置')
-          logFloaty.pushLog('否则免费接口这个智障AI经常性答错')
-        }
-        AiUtil.getQuestionInfo(config.ai_type, config.kimi_api_key)
+        AiUtil.getQuestionInfo()
       }
     },
     {

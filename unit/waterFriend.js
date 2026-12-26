@@ -6,6 +6,7 @@ let widgetUtils = singletonRequire('WidgetUtils')
 let automator = singletonRequire('Automator')
 let commonFunctions = singletonRequire('CommonFunction')
 let OpenCvUtil = require('../lib/OpenCvUtil.js')
+let unlocker = require('../lib/Unlock.js')
 let resourceMonitor = require('../lib/ResourceMonitor.js')(runtime, global)
 
 module.exports = {
@@ -97,33 +98,56 @@ function openFriendHomeByWidget () {
   return openSuccess
 }
 
-function openFriendHomeByUserId (count) {
-  let count = count || 3
-  floatyInstance.setFloatyText('准备打开主账号页面进行浇水')
-  home()
-  sleep(2000)
-  app.startActivity({
-    action: "VIEW",
-    data: "alipays://platformapi/startapp?appId=60000002&url=" + encodeURIComponent("https://60000002.h5app.alipay.com/www/home.html?userId=" + config.main_userid),
-    packageName: config.package_name
-  })
-  sleep(1000)
-  let confirm = widgetUtils.widgetGetOne(/^打开$/, 3000)
-  if (confirm) {
-    automator.clickCenter(confirm)
+function waitForFriendHomeReady (maxChecks) {
+  let limit = maxChecks || 3
+  let friendHomeRegex = config.friend_home_check_regex || '(你收取TA|TA收取你).*|.*的蚂蚁森林'
+  while (limit-- > 0) {
+    if (widgetUtils.widgetWaiting(config.friend_load_more_content)) {
+      return true
+    }
+    let reload = widgetUtils.widgetGetOne('重新加载', 800)
+    if (reload) {
+      logUtils.warnInfo('好友页面出现重新加载，尝试点击重新加载')
+      automator.clickCenter(reload)
+      sleep(1500)
+      continue
+    }
+    if (widgetUtils.widgetCheck(friendHomeRegex, 1000)) {
+      logUtils.debugInfo('通过好友主页特征控件确认已进入好友主页')
+      return true
+    }
   }
-  sleep(1000)
-  floatyInstance.setFloatyText('查找是否存在点击展开好友')
+  return false
+}
 
-  let openSuccess = false, limit = 3
-  while (!(openSuccess = widgetUtils.widgetWaiting(config.friend_load_more_content)) && limit-- > 0) {
-    //
+function openFriendHomeByUserId (maxRetries) {
+  let totalAttempts = typeof maxRetries === 'number' && maxRetries >= 0 ? maxRetries + 1 : 4
+  for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+    floatyInstance.setFloatyText('准备打开主账号页面进行浇水(' + attempt + '/' + totalAttempts + ')')
+    logUtils.debugInfo(['准备通过userId打开主账号页面({}/{})', attempt, totalAttempts])
+    home()
+    sleep(2000)
+    app.startActivity({
+      action: "VIEW",
+      data: "alipays://platformapi/startapp?appId=60000002&url=" + encodeURIComponent("https://60000002.h5app.alipay.com/www/home.html?userId=" + config.main_userid),
+      packageName: config.package_name
+    })
+    sleep(1000)
+    let confirm = widgetUtils.widgetGetOne(/^打开$/, 3000)
+    if (confirm) {
+      automator.clickCenter(confirm)
+    }
+    sleep(1000)
+    floatyInstance.setFloatyText('查找是否存在点击展开好友')
+    if (waitForFriendHomeReady(3)) {
+      // 等待 H5 底部按钮（浇水图标）渲染稳定，避免首帧识别落空
+      sleep(1200)
+      return true
+    }
+    floatyInstance.setFloatyText('打开好友界面失败(' + attempt + '/' + totalAttempts + ')')
+    logUtils.warnInfo(['通过userId打开好友界面失败({}/{})', attempt, totalAttempts])
   }
-  if (!openSuccess && count > 0) {
-    floatyInstance.setFloatyText('打开好友界面失败')
-    openFriendHomeByUserId(--count)
-  }
-  return openSuccess
+  return false
 }
 
 function doWaterFriend () {
@@ -133,15 +157,20 @@ function doWaterFriend () {
   let retryLimit = 6
   let limit = 3
   while (limit-- > 0 && retryLimit-- > 0) {
-    floatyInstance.setFloatyText('第' + (3 - limit) + '次浇水')
+    let round = 3 - limit
+    floatyInstance.setFloatyText('第' + round + '次浇水')
     if (!widgetUtils.wateringFriends()) {
       if (widgetUtils.waterDone) {
         logUtils.debugInfo('浇水已经达到上限')
         break
       }
+      logUtils.warnInfo(['第{}次浇水失败，准备清理残留弹窗并重试(剩余重试次数:{})', round, retryLimit])
+      if (typeof widgetUtils.closeWateringMenu === 'function') {
+        widgetUtils.closeWateringMenu(800)
+      }
       limit++
     }
-    limit > 0 && sleep(1500)
+    limit > 0 && retryLimit > 0 && sleep(1500)
   }
 }
 // 每日签到奖励
