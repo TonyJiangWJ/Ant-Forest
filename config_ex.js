@@ -1,4 +1,3 @@
-
 let is_pro = !!Object.prototype.toString.call(com.stardust.autojs.core.timing.TimedTask.Companion).match(/Java(Class|Object)/)
 let commonDefaultConfig = {
   is_pro: is_pro,
@@ -43,6 +42,8 @@ let commonDefaultConfig = {
   save_yolo_train_data: false,
   // 是否开启YOLO识别
   detect_by_yolo: false,
+  // 是否使用YOLO26 端到端模型
+  using_yolo_end2end: false,
   // 解锁时是否校验设备姿态
   check_device_posture: false,
   // 是否同时校验距离传感器
@@ -137,17 +138,212 @@ module.exports = (default_config, options) => {
   // 文件更新后直接生效，不使用缓存的值
   no_cache_configs = ['release_access_token', 'code_version'].concat(no_cache_configs || [])
   securityFields = ['password', 'alipay_lock_password'].concat(securityFields || [])
-  let objFields = []
+  if (securityFields.indexOf('agent_settings') < 0) {
+    securityFields.push('agent_settings')
+  }
   let storageConfig = storages.create(CONFIG_STORAGE_NAME)
   let AesUtil = require('./lib/AesUtil.js')
   let aesKey = device.getAndroidId()
+  let aiConfigRules = require('./lib/AIRequestConfig.js')
+  let agentSettingsRules = require('./lib/agent/Settings.js')
+  let agentSettingsPrefix = 'AGENT_SETTINGS_V1:'
+  let ambiguousSecurityFields = {}
+
+  function agentStorageError () {
+    return aiConfigRules.error('agent_settings', 'Agent 配置读写失败或版本不支持，请重新加载或恢复有效备份', 'AGENT_SETTINGS_STORAGE_ERROR')
+  }
+
+  // 缺记录只补新结构默认值；损坏时清除内存凭证，不沿用旧对象或旧平铺字段。
+  function reloadAgentSettings () {
+    try {
+      storageConfig = storages.create(CONFIG_STORAGE_NAME)
+      let storedSettings = storageConfig.get('agent_settings')
+      config.agent_settings = typeof storedSettings === 'undefined'
+        ? agentSettingsRules.resolve()
+        : getConfigValue(storedSettings, 'agent_settings')
+      return agentSettingsRules.resolve(config.agent_settings)
+    } catch (agentReadError) {
+      config.agent_settings = agentSettingsRules.resolve()
+      throw agentStorageError()
+    }
+  }
+
+  // 整对象先校验、加密、持久化并回读；确认完成前不更新内存配置。
+  function writeAgentSettings (value) {
+    let settings = agentSettingsRules.resolve(value)
+    let encoded = encodeConfigValue(settings, 'agent_settings')
+    try {
+      let targetStorage = storages.create(CONFIG_STORAGE_NAME)
+      if (targetStorage.put('agent_settings', encoded) === false ||
+        targetStorage.get('agent_settings') !== encoded) {
+          throw agentStorageError()
+        }
+    } catch (agentWriteError) {
+      // 写入结果不确定时不继续使用旧凭证，也不盲目回写旧记录。
+      config.agent_settings = agentSettingsRules.resolve()
+      throw agentStorageError()
+    }
+    config.agent_settings = settings
+    return agentSettingsRules.resolve(settings)
+  }
+
+  // AI 记录读改写共用文件锁，revision 比较本身不能替代互斥。
+  // 锁文件保留稳定路径，只释放句柄；同 JVM 重叠锁按竞争限时等待。
+  function withAIRecordLock (aiLockedAction) {
+    let aiLockFile = null
+    let aiLockChannel = null
+    let aiFileLock = null
+    try {
+      let aiLockPath = new java.io.File(context.getFilesDir(), CONFIG_STORAGE_NAME + '.ai-request.lock')
+      aiLockFile = new java.io.RandomAccessFile(aiLockPath, 'rw')
+      aiLockChannel = aiLockFile.getChannel()
+      let aiLockDeadline = Number(java.lang.System.nanoTime()) + 5000000000
+      while (!aiFileLock) {
+        try {
+          aiFileLock = aiLockChannel.tryLock()
+        } catch (aiLockException) {
+          let aiJavaException = aiLockException.javaException || aiLockException
+          if (!(aiJavaException instanceof java.nio.channels.OverlappingFileLockException)) {
+            throw aiConfigRules.error('', 'AI 配置锁不可用', 'AI_STORAGE_ERROR')
+          }
+        }
+        if (!aiFileLock) {
+          if (java.lang.System.nanoTime() >= aiLockDeadline) {
+            throw aiConfigRules.error('', 'AI 配置正在被修改，请稍后重试', 'AI_CONFIG_BUSY')
+          }
+          sleep(25)
+        }
+      }
+      // 获锁后再刷新本引擎的存储包装，锁内操作不沿用锁前读取的记录。
+      storageConfig = storages.create(CONFIG_STORAGE_NAME)
+      return aiLockedAction()
+    } finally {
+      try {
+        if (aiFileLock) {
+          aiFileLock.release()
+        }
+      } finally {
+        try {
+          if (aiLockChannel) {
+            aiLockChannel.close()
+          }
+        } finally {
+          if (aiLockFile) {
+            aiLockFile.close()
+          }
+        }
+      }
+    }
+  }
+  // 持久化边界接收逻辑值：结构化敏感配置整对象序列化，不能拆分凭证。
+  // 加密后须能还原原值；调用方不能预先加密，也不能把密文发布到运行时。
+  function encodeConfigValue (aiLogicalValue, aiEncodeField) {
+    if (aiEncodeField === 'agent_settings') {
+      let agentPlaintext = JSON.stringify(agentSettingsRules.resolve(aiLogicalValue))
+      try {
+        let agentCiphertext = AesUtil.encrypt(agentPlaintext, aesKey)
+        if (!agentCiphertext || AesUtil.decrypt(agentCiphertext, aesKey) !== agentPlaintext) {
+          throw agentStorageError()
+        }
+        return agentSettingsPrefix + agentCiphertext
+      } catch (agentEncryptError) {
+        throw agentStorageError()
+      }
+    }
+    if (securityFields.indexOf(aiEncodeField) < 0) {
+      return aiLogicalValue
+    }
+    let aiPlaintext = aiEncodeField === 'ai_request_config' ? JSON.stringify(aiLogicalValue) : aiLogicalValue
+    if (typeof aiPlaintext !== 'string') {
+      throw aiConfigRules.error('', '敏感配置必须为文本', 'AI_STORAGE_ERROR')
+    }
+    let aiCiphertext = AesUtil.encrypt(aiPlaintext, aesKey)
+    if (!aiCiphertext || AesUtil.decrypt(aiCiphertext, aesKey) !== aiPlaintext) {
+      throw aiConfigRules.error('', '配置加密失败，未保存', 'AI_STORAGE_ERROR')
+    }
+    return (aiEncodeField === 'ai_request_config' ? 'AI_REQUEST_V1:' : 'SECRET_V1:') + aiCiphertext
+  }
+  function readAIRecordLocked () {
+    try {
+      let aiStoredRecord = storageConfig.get('ai_request_config')
+      // 缺新记录仅返回未配置状态，不读取旧答题字段，也不在加载时补写。
+      if (typeof aiStoredRecord === 'undefined') {
+        return aiConfigRules.getDefaults()
+      }
+      let aiReadRecord = getConfigValue(aiStoredRecord, 'ai_request_config')
+      if (aiReadRecord.timeoutMigrationVersion === 0) {
+        migrateAIRecordTimeout(aiReadRecord)
+        aiReadRecord.revision += 1
+        aiConfigRules.validateForSave(aiReadRecord, { allowEmpty: true, allowCleared: true })
+        return writeAIRecordLocked(aiReadRecord)
+      }
+      return aiReadRecord
+    } catch (aiMigrationError) {
+      config.ai_request_config = aiConfigRules.getDefaults()
+      throw aiConfigRules.error('', 'AI 配置读取或迁移失败，请重新加载', 'AI_STORAGE_ERROR')
+    }
+  }
+  function migrateAIRecordTimeout (aiMigrationRecord) {
+    if (aiMigrationRecord.timeoutMigrationVersion === 0) {
+      if (aiMigrationRecord.timeoutSeconds === 60) {
+        aiMigrationRecord.timeoutSeconds = 300
+      }
+      aiMigrationRecord.timeoutMigrationVersion = 1
+    }
+    return aiMigrationRecord
+  }
+  function writeAIRecordLocked (aiRecord) {
+    let aiOldStoredRecord
+    let aiEncodedRecord
+    try {
+      // reset/import/overwrite 也必须校验最终 revision；加密失败同样停用缓存凭据。
+      aiRecord = aiConfigRules.validateForSave(aiRecord, { allowEmpty: true, allowCleared: true })
+      aiOldStoredRecord = storageConfig.get('ai_request_config')
+      aiEncodedRecord = encodeConfigValue(aiRecord, 'ai_request_config')
+      if (storageConfig.put('ai_request_config', aiEncodedRecord) === false) {
+        throw new Error('commit')
+      }
+      if (storageConfig.get('ai_request_config') !== aiEncodedRecord) {
+        throw new Error('readback')
+      }
+    } catch (aiWriteFailure) {
+      // 仍持有锁且存储等于本次尝试值时才恢复旧值，避免覆盖不同记录。
+      // 恢复只作尽力处理；写入失败仍停用内存配置并报错，不宣称回滚成功。
+      try {
+        if (typeof aiEncodedRecord === 'string' && storageConfig.get('ai_request_config') === aiEncodedRecord) {
+          if (typeof aiOldStoredRecord === 'undefined') {
+            storageConfig.remove('ai_request_config')
+          } else {
+            storageConfig.put('ai_request_config', aiOldStoredRecord)
+          }
+        }
+      } catch (aiRestoreFailure) {}
+      config.ai_request_config = aiConfigRules.getDefaults()
+      throw aiConfigRules.error('', 'AI 配置写入失败，请重新加载', 'AI_STORAGE_ERROR')
+    }
+    config.ai_request_config = aiConfigRules.normalize(aiRecord)
+    return aiConfigRules.normalize(aiRecord)
+  }
 
   // 复制公共配置
   default_config = Object.assign({}, commonDefaultConfig, default_config)
   Object.keys(default_config).forEach(key => {
+    if (key === 'agent_settings') {
+      try {
+        reloadAgentSettings()
+      } catch (agentLoadError) {
+        console.error('Agent 配置读取失败，请恢复有效备份')
+      }
+      return
+    }
     let storedVal = storageConfig.get(key)
     if (typeof storedVal !== 'undefined' && no_cache_configs.indexOf(key) < 0) {
-      config[key] = getConfigValue(storedVal, key)
+      try {
+        config[key] = getConfigValue(storedVal, key)
+      } catch (aiLoadError) {
+        config[key] = default_config[key]
+        console.error('配置读取失败：', key)
+      }
     } else {
       config[key] = default_config[key]
     }
@@ -169,8 +365,187 @@ module.exports = (default_config, options) => {
     }
   })()
 
+  config.loadAgentSettings = reloadAgentSettings
+
+  config.loadAIRequestConfig = function () {
+    return withAIRecordLock(function () {
+      let aiLoadedRecord = readAIRecordLocked()
+      config.ai_request_config = aiLoadedRecord
+      return aiConfigRules.normalize(aiLoadedRecord)
+    })
+  }
+  config.saveAIRequestConfig = function (aiSaveInput) {
+    return withAIRecordLock(function () {
+      let aiCurrentRecord = readAIRecordLocked()
+      return writeAIRecordLocked(aiConfigRules.prepareSave(aiCurrentRecord, aiSaveInput))
+    })
+  }
+  config.resetAIRequestConfig = function () {
+    return withAIRecordLock(function () {
+      let aiResetCurrent = readAIRecordLocked()
+      let aiResetRecord = aiConfigRules.getDefaults()
+      aiResetRecord.revision = aiResetCurrent.revision + 1
+      return writeAIRecordLocked(aiResetRecord)
+    })
+  }
+  config.exportLogicalConfig = function () {
+    let aiExportConfig = {}
+    Object.keys(default_config).forEach(aiExportKey => {
+      if (aiExportKey === 'ai_request_config') {
+        aiExportConfig[aiExportKey] = config.loadAIRequestConfig()
+      } else if (aiExportKey === 'agent_settings') {
+        // 返回逻辑快照供外层备份整体加密，不导出设备绑定的内层密文。
+        aiExportConfig[aiExportKey] = reloadAgentSettings()
+      } else {
+        let aiExportStored = storageConfig.get(aiExportKey)
+        aiExportConfig[aiExportKey] = typeof aiExportStored === 'undefined'
+          ? config[aiExportKey]
+          : getConfigValue(aiExportStored, aiExportKey)
+        if (ambiguousSecurityFields[aiExportKey]) {
+          throw aiConfigRules.error(aiExportKey, '旧敏感字段需要重新输入：' + aiExportKey, 'AI_LEGACY_SECRET_AMBIGUOUS')
+        }
+      }
+    })
+    return { formatVersion: 1, config: aiExportConfig }
+  }
+  config.importLogicalConfig = function (aiBackup, aiSourceKey) {
+    let aiVersionedBackup = aiBackup && aiBackup.formatVersion === 1
+    if (aiBackup && typeof aiBackup.formatVersion !== 'undefined' && !aiVersionedBackup) {
+      throw aiConfigRules.error('', '不支持的备份版本')
+    }
+    let aiImportConfig = aiVersionedBackup ? aiBackup.config : aiBackup
+    if (!aiImportConfig || typeof aiImportConfig !== 'object') {
+      throw aiConfigRules.error('', '备份格式无效')
+    }
+    Object.keys(aiImportConfig).forEach(function (key) {
+      if (/^agent_settings\./.test(key)) {
+        throw aiConfigRules.error('agent_settings', 'Agent 配置必须整对象导入', 'AGENT_SETTINGS_INVALID')
+      }
+    })
+    let aiImportPrepared = {}
+    Object.keys(default_config).forEach(aiImportKey => {
+      if (!Object.prototype.hasOwnProperty.call(aiImportConfig, aiImportKey)) {
+        return
+      }
+      let aiImportValue = aiImportConfig[aiImportKey]
+      if (aiImportKey === 'agent_settings') {
+        // 仅接受新逻辑对象或带明确版本的源设备密文，不猜测旧格式。
+        aiImportValue = typeof aiImportValue === 'string'
+          ? decodeAgentSettings(aiImportValue, aiSourceKey || aesKey)
+          : agentSettingsRules.resolve(aiImportValue)
+      } else if (securityFields.indexOf(aiImportKey) >= 0 && aiImportKey !== 'ai_request_config') {
+        if (typeof aiImportValue !== 'string') {
+          throw aiConfigRules.error(aiImportKey, '敏感字段格式无效')
+        }
+        if (!aiVersionedBackup && aiImportValue) {
+          let aiDecodedLegacy = AesUtil.decrypt(aiImportValue.replace(/^SECRET_V1:/, ''), aiSourceKey || aesKey)
+          if (!aiDecodedLegacy) {
+            throw aiConfigRules.error(aiImportKey, '旧备份凭据来源不明，请重新输入：' + aiImportKey, 'AI_LEGACY_SECRET_AMBIGUOUS')
+          }
+          aiImportValue = aiDecodedLegacy
+        }
+      }
+      if (aiImportKey === 'ai_request_config') {
+        aiImportValue = migrateAIRecordTimeout(aiConfigRules.validateForSave(aiImportValue, { allowEmpty: true, allowCleared: true }))
+      }
+      encodeConfigValue(aiImportValue, aiImportKey)
+      aiImportPrepared[aiImportKey] = aiImportValue
+    })
+    // 先校验整批再开始写入，但这不是全局多字段事务。
+    // AI 必须先按单记录加锁保存，不能落入下方 _config 扩展字段拆写分支。
+    if (aiImportPrepared.ai_request_config) {
+      withAIRecordLock(function () {
+        let aiImportRevision = 0
+        try {
+          aiImportRevision = readAIRecordLocked().revision
+        } catch (aiImportReadError) {
+          // 仅允许已校验的备份修复损坏 V1 记录；可识别的未来版本仍拒绝覆盖。
+          let aiDamagedRecord = storageConfig.get('ai_request_config')
+          if (aiImportReadError.code !== 'AI_STORAGE_ERROR' || typeof aiDamagedRecord !== 'string' ||
+            aiDamagedRecord.indexOf('AI_REQUEST_V1:') !== 0) {
+              throw aiImportReadError
+            }
+          let aiDamagedLogical = null
+          try {
+            aiDamagedLogical = JSON.parse(AesUtil.decrypt(aiDamagedRecord.substring(14), aesKey))
+          } catch (aiDamagedParseError) {}
+          if (aiDamagedLogical && ((typeof aiDamagedLogical.schemaVersion !== 'undefined' &&
+            aiDamagedLogical.schemaVersion !== 1) || (typeof aiDamagedLogical.timeoutMigrationVersion !== 'undefined' &&
+            [0, 1].indexOf(aiDamagedLogical.timeoutMigrationVersion) < 0))) {
+              throw aiImportReadError
+            }
+          // 有效旧记录的迁移失败不是损坏备份修复场景，不能吞错后继续覆盖。
+          let aiDamagedValid = false
+          try {
+            aiConfigRules.validateForSave(aiDamagedLogical, { allowEmpty: true, allowCleared: true })
+            aiDamagedValid = true
+          } catch (aiDamagedValidationError) {}
+          if (aiDamagedValid) throw aiImportReadError
+          aiImportRevision = aiImportPrepared.ai_request_config.revision
+        }
+        let aiImportRecord = aiImportPrepared.ai_request_config
+        aiImportRecord.revision = aiImportRevision + 1
+        writeAIRecordLocked(aiImportRecord)
+      })
+    }
+    Object.keys(aiImportPrepared).forEach(aiApplyKey => {
+      if (aiApplyKey === 'ai_request_config') {
+        return
+      }
+      let aiApplyValue = aiImportPrepared[aiApplyKey]
+      if (/_config$/.test(aiApplyKey) && aiApplyValue && typeof aiApplyValue === 'object') {
+        Object.keys(default_config[aiApplyKey]).forEach(aiExtensionKey => {
+          if (typeof aiApplyValue[aiExtensionKey] !== 'undefined') {
+            config.overwrite(aiApplyKey.replace(/_config$/, '') + '.' + aiExtensionKey, aiApplyValue[aiExtensionKey])
+          }
+        })
+      } else {
+        config.overwrite(aiApplyKey, aiApplyValue)
+      }
+    })
+    return true
+  }
+  try {
+    config.loadAIRequestConfig()
+  } catch (aiInitialFailure) {
+    console.error('AI 配置未就绪，请打开 AI 服务配置')
+  }
+
   // 覆写配置信息
   config.overwrite = (key, value) => {
+    if (/^agent_settings\./.test(key)) {
+      throw aiConfigRules.error('agent_settings', 'Agent 配置必须整对象保存', 'AGENT_SETTINGS_INVALID')
+    }
+    if (key === 'agent_settings') {
+      return writeAgentSettings(value)
+    }
+    if (/^ai_request(?:_config)?\./.test(key)) {
+      throw aiConfigRules.error('', 'AI 配置必须整记录保存')
+    }
+    // 通用覆写也必须整记录校验；凭据或其目标变更交给专用确认入口，
+    // 不能通过直接写对象绕过 revision 与凭据归属检查。
+    if (key === 'ai_request_config') {
+      if (value === default_config.ai_request_config) {
+        return config.resetAIRequestConfig()
+      }
+      return withAIRecordLock(function () {
+        let aiOverwriteCurrent = readAIRecordLocked()
+        if (!value || value.revision !== aiOverwriteCurrent.revision) {
+          throw aiConfigRules.error('', '配置已变更，请重新加载', 'AI_CONFIG_CONFLICT')
+        }
+        let aiOverwriteValue = aiConfigRules.validateForSave(value, { allowEmpty: true, allowCleared: true })
+        if (aiOverwriteValue.apiKey && (
+          aiOverwriteValue.baseUrl !== aiOverwriteCurrent.baseUrl ||
+          aiOverwriteValue.provider !== aiOverwriteCurrent.provider ||
+          aiOverwriteValue.authMode !== aiOverwriteCurrent.authMode ||
+          aiOverwriteValue.apiKey !== aiOverwriteCurrent.apiKey)) {
+            throw aiConfigRules.error('', '凭据变更请使用专用 AI 保存入口')
+          }
+        aiOverwriteValue.timeoutMigrationVersion = aiOverwriteCurrent.timeoutMigrationVersion
+        aiOverwriteValue.revision = aiOverwriteCurrent.revision + 1
+        return writeAIRecordLocked(aiOverwriteValue)
+      })
+    }
     let storage_name = CONFIG_STORAGE_NAME
     let config_key = key
     if (key.indexOf('.') > -1) {
@@ -181,15 +556,26 @@ module.exports = (default_config, options) => {
       if (!config.hasOwnProperty(config_key) || !config[config_key].hasOwnProperty(key)) {
         return
       }
-      config[config_key][key] = value
     } else {
       if (!config.hasOwnProperty(config_key)) {
         return
       }
+    }
+    let aiEncodedValue = encodeConfigValue(value, config_key)
+    let aiTargetStorage = storages.create(storage_name)
+    if (aiTargetStorage.put(key, aiEncodedValue) === false) {
+      throw aiConfigRules.error('', '配置保存失败', 'AI_STORAGE_ERROR')
+    }
+    if (JSON.stringify(aiTargetStorage.get(key)) !== JSON.stringify(aiEncodedValue)) {
+      throw aiConfigRules.error('', '配置保存失败', 'AI_STORAGE_ERROR')
+    }
+    if (config_key !== key) {
+      config[config_key][key] = value
+    } else {
       config[config_key] = value
     }
-    console.verbose('覆写配置', storage_name, key, typeof value == 'string' && value.length > 20 ? value.substring(0, 20) : value)
-    storages.create(storage_name).put(key, value)
+    delete ambiguousSecurityFields[config_key]
+    console.verbose('覆写配置', storage_name, key)
   }
 
   config.persistCurrentScriptInfo = () => {
@@ -237,8 +623,7 @@ module.exports = (default_config, options) => {
   config.resetConfigsIfNeeded = function (resetFlag, resetFields) {
     if (config[resetFlag]) {
       resetFields.forEach(key => {
-        config[key] = default_config[key]
-        storageConfig.put(key, default_config[key])
+        config.overwrite(key, default_config[key])
       })
       storageConfig.put(resetFlag, false)
     }
@@ -278,7 +663,7 @@ module.exports = (default_config, options) => {
           }
           config.subscribe_changes = function () {
             if (config._subscribed) {
-              retrun
+              return
             }
             // 运行main.js时监听配置是否变更 实现动态更新配置
             let processShare = require('./lib/prototype/ProcessShare.js')
@@ -288,15 +673,33 @@ module.exports = (default_config, options) => {
               .loop().setInterval(scope.subscribe_interval).subscribe(function (newConfigInfos) {
                 try {
                   newConfigInfos = JSON.parse(newConfigInfos)
+                  storageConfig = storages.create(CONFIG_STORAGE_NAME)
+                  // 通知只用于定位变更字段，值从各自存储重读并解码，
+                  // 不信任广播中的配置值，也不把 AI 整记录当成扩展命名空间。
                   Object.keys(newConfigInfos).forEach(key => {
-                    scope.config_instance.config[key] = getConfigValue(newConfigInfos[key], key)
+                    if (/^agent_settings\./.test(key)) {
+                      throw agentStorageError()
+                    }
+                    if (key === 'ai_request_config') {
+                      scope.config_instance.config[key] = config.loadAIRequestConfig()
+                    } else if (key === 'agent_settings') {
+                      scope.config_instance.config[key] = reloadAgentSettings()
+                    } else if (/_config$/.test(key) && default_config[key] &&
+                      typeof default_config[key] === 'object') {
+                        scope.config_instance.config[key] = convertDefaultData(
+                        default_config[key],
+                        CONFIG_STORAGE_NAME + '_' + key.replace(/_config$/, '')
+                      )
+                      } else {
+                        scope.config_instance.config[key] = getConfigValue(storageConfig.get(key, config[key]), key)
+                      }
                     typeof dataChangeCallback == 'function' && dataChangeCallback(key, scope.config_instance.config[key])
                   })
                   if (scope.subscribe_callback) {
                     scope.subscribe_callback(scope.config_instance.config)
                   }
                 } catch (e) {
-                  console.error('接收到config变更消息，但是处理发生异常', newConfigInfos, e)
+                  console.error('接收到config变更消息，但是处理发生异常，请重新加载配置')
                 }
               }, -1, scope.subscribe_file_name || '.configShare')
             config._subscribed = true
@@ -323,7 +726,7 @@ module.exports = (default_config, options) => {
     // 部分设备中intent参数有脏东西 可能导致JSON序列化异常
     delete executeArguments.intent
     if (Object.keys(executeArguments).length > 0) {
-      console.log(`启动参数：${JSON.stringify(executeArguments)}`)
+      console.log('已读取启动参数，不记录参数值')
     }
     // 深拷贝，进行简单的JSON序列化和反序列化处理，特别针对Java中的Boolean对象，将其转换成js中的基本类型
     // 当然这一步其实有点浪费性能，但是如果按字段判断的话会有额外的嵌套处理
@@ -369,16 +772,60 @@ module.exports = (default_config, options) => {
     }
   }
 
-  function getConfigValue (configValue, key) {
-    if (securityFields.indexOf(key) > -1) {
-      try {
-        configValue = AesUtil.decrypt(configValue, aesKey) || configValue
-        if (objFields.indexOf(key) > -1) {
-          configValue = JSON.parse(configValue)
-        }
-      } catch (e) {
-        console.error('解密字段失败：', key)
+  function decodeAgentSettings (storedSettings, sourceKey) {
+    try {
+      if (typeof storedSettings !== 'string' || storedSettings.indexOf(agentSettingsPrefix) !== 0) {
+        throw agentStorageError()
       }
+      let plaintext = AesUtil.decrypt(storedSettings.substring(agentSettingsPrefix.length), sourceKey)
+      if (!plaintext) throw agentStorageError()
+      return agentSettingsRules.resolve(JSON.parse(plaintext))
+    } catch (agentDecodeError) {
+      throw agentStorageError()
+    }
+  }
+
+  function getConfigValue (configValue, key) {
+    if (key === 'agent_settings') {
+      return decodeAgentSettings(configValue, aesKey)
+    }
+    if (key === 'ai_request_config') {
+      try {
+        if (typeof configValue !== 'string' || configValue.indexOf('AI_REQUEST_V1:') !== 0) {
+          throw new Error('version')
+        }
+        let aiDecodedRecord = AesUtil.decrypt(configValue.substring(14), aesKey)
+        if (!aiDecodedRecord) {
+          throw new Error('decrypt')
+        }
+        let aiParsedRecord = aiConfigRules.validateForSave(JSON.parse(aiDecodedRecord), {
+          allowEmpty: true,
+          allowCleared: true
+        })
+        // validateForSave 已校验整数和上界，持久化记录还必须至少保存过一次。
+        if (aiParsedRecord.revision < 1) {
+          throw new Error('revision')
+        }
+        return aiParsedRecord
+      } catch (aiRecordDecodeError) {
+        throw aiConfigRules.error('', 'AI 配置损坏或版本不支持，请恢复有效备份', 'AI_STORAGE_ERROR')
+      }
+    }
+    if (securityFields.indexOf(key) > -1 && configValue) {
+      let aiMarkedSecret = typeof configValue === 'string' && configValue.indexOf('SECRET_V1:') === 0
+      let aiDecodedSecret = AesUtil.decrypt(aiMarkedSecret ? configValue.substring(10) : configValue, aesKey)
+      if (aiDecodedSecret === null || typeof aiDecodedSecret === 'undefined' || (
+        !aiMarkedSecret && !aiDecodedSecret)) {
+          ambiguousSecurityFields[key] = true
+        // 仅为仍在用的视觉/Brain 等敏感字段保留既有读取方式，不用于答题迁移。
+        // 无法判断明密文时标记歧义，导出拒绝把未解密值当作明文再次加密。
+          if (aiMarkedSecret) {
+            throw aiConfigRules.error(key, '敏感字段解密失败', 'AI_STORAGE_ERROR')
+          }
+          return configValue
+        }
+      delete ambiguousSecurityFields[key]
+      return aiDecodedSecret
     }
     return configValue
   }

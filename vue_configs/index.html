@@ -13,6 +13,8 @@
   <meta http-equiv=X-UA-Compatible content="IE=edge">
   <meta name=viewport content="width=device-width,initial-scale=1">
   <title>配置工具</title>
+  <!-- Markdown 帮助与更新说明仍使用 Bootstrap 的标题、列表和代码排版；基础样式必须先于 Vant。 -->
+  <link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" />
   <link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/vant@2.10/lib/index.css" />
   <link rel="stylesheet" href="./css/style.css" />
   <script src="https://fastly.jsdelivr.net/npm/vconsole@3.11.2/dist/vconsole.min.js"></script>
@@ -28,23 +30,46 @@
 <body>
   <noscript><strong>We're sorry but this doesn't work properly without JavaScript enabled. Please enable
       it to continue.</strong></noscript>
-  <div id=app class="root-container" >
+  <div id=app class="root-container" :class="{ 'config-search-scroll-locked': configSearchScrollLocked, 'allow-long-press-copy': allowLongPressCopy }">
     <div>
       <van-nav-bar :title="menuTitle" :left-arrow="showBack" fixed @click-left="onClickBack" class="fixed-bar">
         <template #right>
-          <van-icon @click="clickedMenu" class="menu-reference icon-settings" />
+          <span class="nav-actions">
+            <button type="button" aria-label="搜索配置" @click="openConfigSearch" class="nav-action-button nav-search-action">
+              <van-icon name="search" class="icon-search" />
+            </button>
+            <button type="button" aria-label="设置菜单" @click="clickedMenu" class="nav-action-button">
+              <van-icon class="icon-settings" />
+            </button>
+          </span>
         </template>
       </van-nav-bar>
     </div>
     <div>
       <div class="router-container">
         <transition :name="transitionName">
-          <router-view class="router-view"></router-view>
+          <router-view ref="configRouterView" class="router-view" :class="{
+            'ai-service-config-page': $route.path === '/config/ai-service',
+            'agent-config-page': $route.path === '/advance/agent',
+            'agent-profile-editor': $route.path === '/advance/agent/workflow'
+          }"></router-view>
         </transition>
       </div>
     </div>
+    <van-popup v-model="showConfigSearch" v-cloak position="right" class="config-search-popup"
+      :style="{ width: '92%', height: '100%' }" :close-on-click-overlay="true" :lock-scroll="true"
+      :get-container="getDialogContainer" @opened="onConfigSearchOpened" @closed="onConfigSearchClosed">
+      <config-search-drawer ref="configSearchDrawer" :busy="configSearchBusy"
+        @select="selectConfigSearchResult" @close="closeConfigSearch"></config-search-drawer>
+    </van-popup>
     <van-dialog v-model="showMenuDialog" v-cloak title="菜单" :show-confirm-button="false" :close-on-click-overlay="true"
       :get-container="getDialogContainer">
+      <van-divider :style="{ margin: '0' }"></van-divider>
+      <van-cell title="允许长按复制" label="允许选择并复制页面普通文本">
+        <template #right-icon>
+          <van-switch v-model="allowLongPressCopy" size="22" @change="onAllowLongPressCopyChange"></van-switch>
+        </template>
+      </van-cell>
       <van-divider :style="{ margin: '0' }"></van-divider>
       <van-row type="flex" justify="center" class="van-cell">
         <van-col @click="resetDefaultConfigs">重置所有配置为默认值
@@ -83,11 +108,21 @@
 <script type="text/javascript">
   let currentHeight = 0
   let firstResize = true
+  function isPasswordInputContextMenuTarget (target) {
+    if (!target || typeof target.closest !== 'function') {
+      return false
+    }
+    return !!target.closest('input[type="password"]')
+  }
   /**
-   * 禁用长按菜单，复制等 
+   * 禁用长按菜单，复制等；密码输入框允许长按粘贴
    **/
+  function shouldPreventLongPressContextMenu (target, allowed) {
+    return allowed !== true && !isPasswordInputContextMenuTarget(target)
+  }
+  window.isLongPressCopyAllowed = window.isLongPressCopyAllowed || function () { return false }
   window.addEventListener('contextmenu', function (e) {
-    e.preventDefault()
+    if (shouldPreventLongPressContextMenu(e.target, window.isLongPressCopyAllowed())) e.preventDefault()
   })
   window.addEventListener('resize', function (e) {
     console.log('页面高度:' + window.innerHeight)

@@ -4,6 +4,7 @@ let Index = {
   data: function () {
     return {
       menuItems: [
+        { title: 'AI服务配置', link: '/config/ai-service' },
         {
           title: '常见问题',
           link: '/QA'
@@ -43,6 +44,14 @@ let Index = {
         {
           title: '多账号管理',
           link: '/advance/accounts'
+        },
+        {
+          title: 'Agent配置',
+          link: '/advance/agent'
+        },
+        {
+          title: 'Agent Hybrid Profile 配置',
+          link: '/advance/agent/workflow'
         },
         {
           title: '收集统计',

@@ -38,7 +38,7 @@ const WhiteListConfig = {
   <div>
     <van-divider content-position="left">
       白名单设置（左滑可删除）
-      <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="addWhite">增加</van-button>
+      <van-button data-config-anchor="cfg-white-addwhite" style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="addWhite">增加</van-button>
     </van-divider>
     <tip-block>配置不收取的好友</tip-block>
     <van-cell-group>
@@ -52,7 +52,7 @@ const WhiteListConfig = {
       </div>
     </van-cell-group>
     <van-dialog v-model="showAddWhiteDialog" title="增加白名单" show-cancel-button @confirm="doAddWhite" :get-container="getContainer">
-      <van-field v-model="newWhite" placeholder="请输入好友昵称" label="好友昵称" />
+      <van-field data-config-anchor="cfg-white-newwhite" v-model="newWhite" placeholder="请输入好友昵称" label="好友昵称" />
     </van-dialog>
   </div>
   `
@@ -110,16 +110,16 @@ const WaterBackConfig = {
   <div>
     <van-divider content-position="left">浇水设置</van-divider>
     <van-cell-group>
-      <switch-cell :title="getLabelByConfigKey('wateringBack')" v-model="configs.wateringBack" />
+      <switch-cell data-config-anchor="cfg-water-wateringback" :title="getLabelByConfigKey('wateringBack')" v-model="configs.wateringBack" />
       <template v-if="configs.wateringBack">
-        <van-field v-model="configs.wateringThreshold" :label="getLabelByConfigKey('wateringThreshold')" placeholder="请输入浇水阈值" label-width="8em" type="text" input-align="right" />
+        <van-field data-config-anchor="cfg-water-wateringthreshold" v-model="configs.wateringThreshold" :label="getLabelByConfigKey('wateringThreshold')" placeholder="请输入浇水阈值" label-width="8em" type="text" input-align="right" />
         <van-cell center :title="getLabelByConfigKey('targetWateringAmount')" :value="configs.targetWateringAmount" @click="showTargetWateringAmount=true" />
         <van-popup v-model="showTargetWateringAmount" position="bottom" :style="{ height: '30%' }">
           <van-picker show-toolbar :title="getLabelByConfigKey('wateringBlackList')" :columns="wateringAmountColumns" :default-index="0" @confirm="selectedTargetAmount" />
         </van-popup>
         <van-divider content-position="left">
           浇水黑名单设置
-          <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="addBlack">增加</van-button>
+          <van-button data-config-anchor="cfg-water-addblack" style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="addBlack">增加</van-button>
         </van-divider>
         <van-cell-group>
           <div style="overflow:scroll;padding:1rem;background:#f1f1f1;">
@@ -134,7 +134,7 @@ const WaterBackConfig = {
       </template>
     </van-cell-group>
     <van-dialog v-model="showAddWateringBlackDialog" title="增加浇水黑名单" show-cancel-button @confirm="doAddBlack" :get-container="getContainer">
-      <van-field v-model="newBlack" placeholder="请输入好友昵称" label="好友昵称" />
+      <van-field data-config-anchor="cfg-water-newblack" v-model="newBlack" placeholder="请输入好友昵称" label="好友昵称" />
     </van-dialog>
   </div>
   `
@@ -242,7 +242,7 @@ const ProtectedListConfig = {
   <div>
     <van-divider content-position="left">
       好友保护罩使用记录
-      <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="addProtected">增加</van-button>
+      <van-button data-config-anchor="cfg-protect-addprotected" style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="addProtected">增加</van-button>
     </van-divider>
     <van-cell-group>
       <div style="overflow:scroll;padding:1rem;background:#f1f1f1;">
@@ -258,7 +258,7 @@ const ProtectedListConfig = {
       </div>
     </van-cell-group>
     <van-dialog v-model="showAddProtectedDialog" show-cancel-button @confirm="doAddProtected" :get-container="getContainer" title="增加保护罩使用好友" :before-close="beforeProtectedClose">
-      <van-field v-model="newProtectedName" placeholder="请输入好友昵称" label="好友昵称" :readonly="editProtected" />
+      <van-field data-config-anchor="cfg-protect-newprotectedname" v-model="newProtectedName" placeholder="请输入好友昵称" label="好友昵称" :readonly="editProtected" />
       <van-datetime-picker v-model="expireTime" type="datetime" title="请选择保护罩到期时间" :min-date="currentDate" :show-toolbar="false"/>
     </van-dialog>
   </div>
@@ -454,66 +454,66 @@ const RegionConfig = {
     <tip-block>在收集设置中打开YOLO检测，则可以不用再配置以下区域信息数据</tip-block>
     <van-divider content-position="left">
       图像分析相关
-      <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="showRealVisual">实时查看区域配置</van-button>
+      <van-button data-config-anchor="cfg-region-showrealvisual" style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="showRealVisual">实时查看区域配置</van-button>
     </van-divider>
-    <tip-block>区域输入框左滑可以通过滑块输入数值，也可以通过取色工具获取目标区域信息：<van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="openGrayDetector">打开取色工具</van-button></tip-block>
-    <region-input-field v-if="!configs.stroll_button_regenerate"
+    <tip-block>区域输入框左滑可以通过滑块输入数值，也可以通过取色工具获取目标区域信息：<van-button data-config-anchor="cfg-region-opengraydetector" style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="openGrayDetector">打开取色工具</van-button></tip-block>
+    <region-input-field data-config-anchor="cfg-region-stroll_button_region" v-if="!configs.stroll_button_regenerate"
       :device-height="device.height" :device-width="device.width"
       :error-message="validationError.stroll_button_region"
       v-model="configs.stroll_button_region" label="逛一逛按钮区域" label-width="10em" />
     <van-field :readonly="true" v-else value="下次运行时重新识别" label="逛一逛按钮区域" label-width="10em" type="text" input-align="right" />
     <tip-block v-if="configs.stroll_button_regenerate">重新识别逛一逛按钮需要基于图片查找，默认图片为1080P，其他分辨率请自行在【查找图片设置】中修改逛一逛按钮的图片</tip-block>
-    <switch-cell title="下次运行时重新识别" v-model="configs.stroll_button_regenerate" />
-    <switch-cell title="每次运行时都重新识别" v-model="configs.regenerate_stroll_button_every_loop" />
+    <switch-cell data-config-anchor="cfg-region-stroll_button_regenerate" title="下次运行时重新识别" v-model="configs.stroll_button_regenerate" />
+    <switch-cell data-config-anchor="cfg-region-regenerate_stroll_button_every_loop" title="每次运行时都重新识别" v-model="configs.regenerate_stroll_button_every_loop" />
     <van-cell-group>
-      <switch-cell title="跳过好友浇水能量球" label="开启后自己手动收取" v-model="configs.skip_own_watering_ball" />
-      <region-input-field v-if="!configs.auto_detect_tree_collect_region"
+      <switch-cell data-config-anchor="cfg-region-skip_own_watering_ball" title="跳过好友浇水能量球" label="开启后自己手动收取" v-model="configs.skip_own_watering_ball" />
+      <region-input-field data-config-anchor="cfg-region-tree_collect_region" v-if="!configs.auto_detect_tree_collect_region"
         :device-height="device.height" :device-width="device.width"
         :error-message="validationError.tree_collect_region"
         v-model="configs.tree_collect_region" label="能量球所在区域" label-width="10em" />
       <van-field :readonly="true" v-else value="下次运行时重新识别" label="能量球所在区域" label-width="10em" type="text" input-align="right" />
-      <switch-cell title="下次运行时重新识别" v-model="configs.auto_detect_tree_collect_region" />
-      <switch-cell title="霍夫变换进阶配置" label="如非必要请不要随意修改" v-model="hough_config" />
+      <switch-cell data-config-anchor="cfg-region-auto_detect_tree_collect_region" title="下次运行时重新识别" v-model="configs.auto_detect_tree_collect_region" />
+      <switch-cell data-config-anchor="cfg-region-hough_config" title="霍夫变换进阶配置" label="如非必要请不要随意修改" v-model="hough_config" />
       <template v-if="hough_config">
-        <number-field v-model="configs.hough_param1" label="param1" placeholder="留空使用默认配置" label-width="8em" />
-        <number-field v-model="configs.hough_param2" label="param2" placeholder="留空使用默认配置" label-width="8em" />
-        <number-field v-model="configs.hough_min_radius" label="最小球半径" placeholder="留空使用默认配置" label-width="8em" />
-        <number-field v-model="configs.hough_max_radius" label="最大球半径" placeholder="留空使用默认配置" label-width="8em" />
-        <number-field v-model="configs.hough_min_dst" label="球心最小距离" placeholder="留空使用默认配置" label-width="8em" />
+        <number-field data-config-anchor="cfg-region-hough_param1" v-model="configs.hough_param1" label="param1" placeholder="留空使用默认配置" label-width="8em" />
+        <number-field data-config-anchor="cfg-region-hough_param2" v-model="configs.hough_param2" label="param2" placeholder="留空使用默认配置" label-width="8em" />
+        <number-field data-config-anchor="cfg-region-hough_min_radius" v-model="configs.hough_min_radius" label="最小球半径" placeholder="留空使用默认配置" label-width="8em" />
+        <number-field data-config-anchor="cfg-region-hough_max_radius" v-model="configs.hough_max_radius" label="最大球半径" placeholder="留空使用默认配置" label-width="8em" />
+        <number-field data-config-anchor="cfg-region-hough_min_dst" v-model="configs.hough_min_dst" label="球心最小距离" placeholder="留空使用默认配置" label-width="8em" />
       </template>
       <!--
-      <region-input-field
+      <region-input-field data-config-anchor="cfg-region-rank_check_region"
           :device-height="device.height" :device-width="device.width"
           :error-message="validationError.rank_check_region"
           v-model="configs.rank_check_region" label="排行榜校验区域" label-width="10em" />
-      <switch-cell title="基于图像判断列表底部" v-model="configs.checkBottomBaseImg" />
+      <switch-cell data-config-anchor="cfg-region-checkbottombaseimg" title="基于图像判断列表底部" v-model="configs.checkBottomBaseImg" />
       <template v-if="configs.checkBottomBaseImg">
-        <region-input-field
+        <region-input-field data-config-anchor="cfg-region-bottom_check_region"
           :device-height="device.height" :device-width="device.width"
           :error-message="validationError.bottom_check_region"
           v-model="configs.bottom_check_region" label="底部校验区域" label-width="10em" />
-        <color-input-field label="底部判断的灰度颜色值" label-width="10em" 
+        <color-input-field data-config-anchor="cfg-region-bottom_check_gray_color" label="底部判断的灰度颜色值" label-width="10em"
           placeholder="可收取颜色值 #FFFFFF" :error-message="validationError.bottom_check_gray_color" v-model="configs.bottom_check_gray_color"/>
       </template>
       <template v-else>
         <tip-block>排行榜下拉的最大次数，使得所有数据都加载完，如果基于图像判断无效只能如此</tip-block>
-        <van-field v-model="configs.friendListScrollTime" label="排行榜下拉次数" label-width="10em" type="text" placeholder="请输入排行榜下拉次数" input-align="right" />
+        <van-field data-config-anchor="cfg-region-friendlistscrolltime" v-model="configs.friendListScrollTime" label="排行榜下拉次数" label-width="10em" type="text" placeholder="请输入排行榜下拉次数" input-align="right" />
       </template>
-      <color-input-field label="列表中可收取的颜色起始值" label-width="12em"
+      <color-input-field data-config-anchor="cfg-region-can_collect_color_lower" label="列表中可收取的颜色起始值" label-width="12em"
             placeholder="可收取颜色值 #FFFFFF" :error-message="validationError.can_collect_color_lower" v-model="configs.can_collect_color_lower"/>
-      <color-input-field label="列表中可收取的颜色结束值" label-width="12em"
+      <color-input-field data-config-anchor="cfg-region-can_collect_color_upper" label="列表中可收取的颜色结束值" label-width="12em"
             placeholder="可帮助颜色值 #FFFFFF" :error-message="validationError.can_collect_color_upper" v-model="configs.can_collect_color_upper"/>
       -->
       <tip-block>以下配置为执行优化使用，尽量不要修改除非出问题了</tip-block>
-      <color-input-field label="可收取颜色值起始值" label-width="10em" :error-message="validationError.collectable_lower" placeholder="颜色值 #FFFFFF" v-model="configs.collectable_lower"/>
-      <color-input-field label="可收取颜色值结束值" label-width="10em" :error-message="validationError.collectable_upper" placeholder="颜色值 #FFFFFF" v-model="configs.collectable_upper"/>
-      <color-input-field label="浇水球颜色值起始值" label-width="10em" :error-message="validationError.water_lower" placeholder="颜色值 #FFFFFF" v-model="configs.water_lower"/>
-      <color-input-field label="浇水球颜色值结束值" label-width="10em" :error-message="validationError.water_upper" placeholder="颜色值 #FFFFFF" v-model="configs.water_upper"/>
+      <color-input-field data-config-anchor="cfg-region-collectable_lower" label="可收取颜色值起始值" label-width="10em" :error-message="validationError.collectable_lower" placeholder="颜色值 #FFFFFF" v-model="configs.collectable_lower"/>
+      <color-input-field data-config-anchor="cfg-region-collectable_upper" label="可收取颜色值结束值" label-width="10em" :error-message="validationError.collectable_upper" placeholder="颜色值 #FFFFFF" v-model="configs.collectable_upper"/>
+      <color-input-field data-config-anchor="cfg-region-water_lower" label="浇水球颜色值起始值" label-width="10em" :error-message="validationError.water_lower" placeholder="颜色值 #FFFFFF" v-model="configs.water_lower"/>
+      <color-input-field data-config-anchor="cfg-region-water_upper" label="浇水球颜色值结束值" label-width="10em" :error-message="validationError.water_upper" placeholder="颜色值 #FFFFFF" v-model="configs.water_upper"/>
       <van-divider content-position="left">
         进阶配置
       </van-divider>
-      <van-cell title="ocr配置" is-link @click="routerTo('/advance/region/ocr')" />
-      <van-cell title="线程池配置" is-link @click="routerTo('/advance/region/threadPool')" />
+      <van-cell data-config-anchor="cfg-region-routerto" title="ocr配置" is-link @click="routerTo('/advance/region/ocr')" />
+      <van-cell data-config-anchor="cfg-region-routerto-2" title="线程池配置" is-link @click="routerTo('/advance/region/threadPool')" />
     </van-cell-group>
   </div>
   `
@@ -554,8 +554,8 @@ const OcrConfig = {
   <div>
     <van-cell-group>
       <tip-block>默认使用多点找色方式识别列表中的小手，失效后请打开基于像素点个数判断是否可收取，这是一个阈值当像素点个数小于给定的值之后就判定为可收取</tip-block>
-      <switch-cell title="基于像素点个数判断是否可收取" title-style="flex:2;" v-model="configs.check_finger_by_pixels_amount" />
-      <number-field v-if="configs.check_finger_by_pixels_amount" v-model="configs.finger_img_pixels" label="小手像素点个数" placeholder="小手像素点个数" label-width="8em" />
+      <switch-cell data-config-anchor="cfg-ocr-check_finger_by_pixels_amount" title="基于像素点个数判断是否可收取" title-style="flex:2;" v-model="configs.check_finger_by_pixels_amount" />
+      <number-field data-config-anchor="cfg-ocr-finger_img_pixels" v-if="configs.check_finger_by_pixels_amount" v-model="configs.finger_img_pixels" label="小手像素点个数" placeholder="小手像素点个数" label-width="8em" />
       <tip-block>本地OCR支持，目前主要为神奇海洋和排行榜倒计时使用。如果已安装mlkitOcr插件则自动使用mlkit，未安装则尝试PaddleOCR（需要修改版AutoJS支持）</tip-block>
       <van-cell title="本地OCR优先级">
         <template #right-icon>
@@ -567,19 +567,19 @@ const OcrConfig = {
       <tip-block>经过测试发现mlkitOcr识别倒计时并不太准确，可以选择Paddle优先或开启多点找色模拟OCR或百度OCR，这样排行榜中倒计时会获取的比较准确。神奇海洋不受此开关影响继续使用本地OCR</tip-block>
       <tip-block>倒计时识别准确性 百度OCR > Paddle > 模拟OCR > MlKit</tip-block>
       <tip-block>倒计时识别速度 模拟OCR > MlKit > Paddle > 百度OCR</tip-block>
-      <switch-cell title="是否启用模拟OCR倒计时" label-width="12em" v-model="configs.countdown_mock_ocr" />
+      <switch-cell data-config-anchor="cfg-ocr-countdown_mock_ocr" title="是否启用模拟OCR倒计时" label-width="12em" v-model="configs.countdown_mock_ocr" />
       <tip-block>如果模拟识别不准确时可以看情况选择开启百度OCR方式（开启后模拟OCR自动失效），需要注意默认每天的免费次数是500次</tip-block>
-      <switch-cell title="是否启用百度OCR倒计时" v-model="configs.useBaiduOcr" />
+      <switch-cell data-config-anchor="cfg-ocr-usebaiduocr" title="是否启用百度OCR倒计时" v-model="configs.useBaiduOcr" />
       <tip-block v-if="configs.useBaiduOcr">{{ocr_invoke_count}}</tip-block>
       <template v-if="configs.useBaiduOcr">
         <tip-block>请填写百度AI平台申请的API_KEY和SECRET_KEY</tip-block>
-        <van-field v-model="configs.apiKey" label="" placeholder="apiKey" label-width="8em" type="text" input-align="right" />
-        <van-field v-model="configs.secretKey" label="" placeholder="secretKey" label-width="8em" type="password" input-align="right" />
+        <van-field data-config-anchor="cfg-ocr-apikey" v-model="configs.apiKey" label="" placeholder="apiKey" label-width="8em" type="text" input-align="right" />
+        <van-field data-config-anchor="cfg-ocr-secretkey" v-model="configs.secretKey" label="" placeholder="secretKey" label-width="8em" type="password" input-align="right" />
       </template>
       <template v-if="configs.useBaiduOcr">
         <tip-block>通过图片中非白色的像素点阈值筛选当前图片是否进行OCR请求 理论上像素点越多数值越小 越有必要进行OCR识别 从而节省识别次数</tip-block>
-        <switch-cell title="是否自动判断OCR像素阈值" v-model="configs.autoSetThreshold"/>
-        <number-field v-model="configs.ocrThreshold" label="OCR像素阈值" placeholder="留空使用默认配置" label-width="8em" />
+        <switch-cell data-config-anchor="cfg-ocr-autosetthreshold" title="是否自动判断OCR像素阈值" v-model="configs.autoSetThreshold"/>
+        <number-field data-config-anchor="cfg-ocr-ocrthreshold" v-model="configs.ocrThreshold" label="OCR像素阈值" placeholder="留空使用默认配置" label-width="8em" />
       </template>
     </van-cell-group>
   </div>`
@@ -601,10 +601,10 @@ const ThreadPoolConfig = {
   <div>
     <van-cell-group>
       <tip-block>图像识别的线程池配置，如果过于卡顿，请调低线程池大小，同时增加线程池等待时间。</tip-block>
-      <number-field v-model="configs.thread_pool_size" label="线程池大小" placeholder="留空使用默认配置" label-width="8em" />
-      <number-field v-model="configs.thread_pool_max_size" label="线程池最大大小" placeholder="留空使用默认配置" label-width="8em" />
-      <number-field v-model="configs.thread_pool_queue_size" label="线程池等待队列大小" label-width="10em" placeholder="留空使用默认配置" />
-      <number-field v-model="configs.thread_pool_waiting_time" label="线程池等待时间" placeholder="留空使用默认配置" label-width="8em" >
+      <number-field data-config-anchor="cfg-thread-pool-thread_pool_size" v-model="configs.thread_pool_size" label="线程池大小" placeholder="留空使用默认配置" label-width="8em" />
+      <number-field data-config-anchor="cfg-thread-pool-thread_pool_max_size" v-model="configs.thread_pool_max_size" label="线程池最大大小" placeholder="留空使用默认配置" label-width="8em" />
+      <number-field data-config-anchor="cfg-thread-pool-thread_pool_queue_size" v-model="configs.thread_pool_queue_size" label="线程池等待队列大小" label-width="10em" placeholder="留空使用默认配置" />
+      <number-field data-config-anchor="cfg-thread-pool-thread_pool_waiting_time" v-model="configs.thread_pool_waiting_time" label="线程池等待时间" placeholder="留空使用默认配置" label-width="8em" >
         <template #right-icon><span>秒</span></template>
       </number-field>
     </van-cell-group>

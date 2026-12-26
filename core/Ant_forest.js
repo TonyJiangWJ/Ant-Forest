@@ -2,7 +2,7 @@
  * @Author: NickHopps
  * @Date: 2019-01-31 22:58:00
  * @Last Modified by: TonyJiangWJ
- * @Last Modified time: 2025-12-20 15:11:12
+ * @Last Modified time: 2026-08-30 09:58:47
  * @Description: 
  */
 let { config: _config, storage_name: _storage_name } = require('../config.js')(runtime, global)
@@ -770,7 +770,7 @@ function Ant_forest () {
       return
     }
     if (YoloDetection.enabled) {
-      let result = YoloDetection.forward(screen, { confidendce: 0.7, labelRegex: 'magic_species' })
+      let result = YoloDetection.forward(screen, { confidence: 0.7, labelRegex: 'magic_species' })
       if (result && result.length > 0) {
         debugInfo(['找到了神奇物种入口：{}', JSON.stringify(result)])
         automator.click(result[0].centerX, result[0].centerY)
@@ -814,7 +814,7 @@ function Ant_forest () {
     YoloTrainHelper.saveImage(screen, '识别每日奖励')
     let collectPoint = null
     if (YoloDetection.enabled) {
-      let result = YoloDetection.forward(screen, { confidendce: 0.7, labelRegex: 'reawrd' })
+      let result = YoloDetection.forward(screen, { confidence: 0.7, labelRegex: 'reward' })
       if (result && result.length > 0) {
         collectPoint = result[0]
       } else {
@@ -949,7 +949,7 @@ function Ant_forest () {
     }
     let screen = _commonFunctions.captureScreen()
     if (screen) {
-      let ball = YoloDetection.forward(screen, { confidendce: 0.5, labelRegex: 'patrol_ball' })
+      let ball = YoloDetection.forward(screen, { confidence: 0.5, labelRegex: 'patrol_ball' })
       if (ball && ball.length > 0) {
         ball = ball[0]
         WarningFloaty.addRectangle('巡护球', [ball.x, ball.y, ball.width, ball.height])
@@ -974,7 +974,7 @@ function Ant_forest () {
   function collectDoubleEnergy () {
     logFloaty.pushLog('准备查找是否存在双倍能量')
     let doubleEnergy = selector().className('android.widget.TextView').textMatches(/[1-9]\d*(\.\d+)?g/)
-      .boundsInside(_config.device_width * 0.8, _config.device_height * 0.4, _config.device_width, _config.device_height * 0.7)
+      .boundsInside(0, _config.device_height * 0.4, _config.device_width * 0.2, _config.device_height * 0.7)
       .findOne(_config.timeout_findOne)
     if (doubleEnergy) {
       logFloaty.pushLog('找到可收取的双倍能量，能量值：' + doubleEnergy.text())

@@ -38,6 +38,7 @@ let runningQueueDispatcher = sRequire('RunningQueueDispatcher')
 runningQueueDispatcher.addRunningTask()
 
 let TTSUtil = sRequire('TTSUtil')
+let localOcrUtil = require('../lib/LocalOcrUtil.js')
 let CanvasDrawer = require('../lib/CanvasDrawer.js')
 let FloatyButtonSimple = require('../lib/FloatyButtonSimple.js')
 if (!FloatyInstance.init()) {
@@ -114,7 +115,8 @@ let clickThread = threads.start(function () {
         LogFloaty.pushLog('暴力点击完毕')
         clickRunning = false
         floatyBtnInstance.changeButtonText('changeStatus', '检查是否还有机会')
-        sleep(1000)
+        // 能量雨结束后需要等待结算动画与弹窗渲染完成
+        sleep(2500)
         checkAndStartCollect()
         changeButtonInfo()
       }
@@ -234,6 +236,49 @@ function saveClickGap () {
   storage.put('rain_click_top', rainClickTop)
 }
 
+function extractWidgetContent (node) {
+  if (!node) {
+    return ''
+  }
+  let direct = node.text() || node.desc()
+  if (direct) {
+    return direct + ''
+  }
+  let count = typeof node.childCount === 'function' ? node.childCount() : 0
+  for (let i = 0; i < count; i++) {
+    let childContent = extractWidgetContent(node.child(i))
+    if (childContent) {
+      return childContent
+    }
+  }
+  return ''
+}
+
+function clickSendButton (sendNode) {
+  if (!sendNode) {
+    return false
+  }
+  if (sendNode.clickable() && sendNode.click()) {
+    return true
+  }
+  let count = typeof sendNode.childCount === 'function' ? sendNode.childCount() : 0
+  for (let i = 0; i < count; i++) {
+    let child = sendNode.child(i)
+    if (child && child.clickable() && child.click()) {
+      return true
+    }
+  }
+  if (sendNode.click()) {
+    return true
+  }
+  let bounds = sendNode.bounds()
+  if (bounds && bounds.width() > 0 && bounds.height() > 0 && (typeof sendNode.visibleToUser !== 'function' || sendNode.visibleToUser())) {
+    automator.clickCenter(sendNode)
+    return true
+  }
+  return false
+}
+
 function checkAndSendChance () {
   if (checkHasValidation()) {
     return false
@@ -242,23 +287,59 @@ function checkAndSendChance () {
   // 设置至少十秒的查找时间
   let endDateForCheck = new Date().getTime() + 10000 + (config.timeout_rain_find_friend || 3000)
   targetEndTime = endDateForCheck > targetEndTime ? endDateForCheck : targetEndTime
-  let showMoreFriend = widgetUtils.widgetGetById('J_moreGrant', 1000)
+  let moreFriendTimeout = Math.max(config.timeout_rain_find_friend || 3000, 3000)
+  let showMoreFriend = widgetUtils.widgetGetOne(config.rain_more_friend_content || '更多好友', moreFriendTimeout)
+  let sendChanceRegex = new RegExp(config.rain_send_chance_content || '送TA机会')
+
+  function trySendToFriend (targetFriend) {
+    let parent = targetFriend && targetFriend.parent()
+    if (!parent) {
+      return { handled: false, sent: false }
+    }
+    let nextIdx = targetFriend.indexInParent() + 1
+    if (nextIdx >= parent.childCount()) {
+      return { handled: false, sent: false }
+    }
+    let send = parent.child(nextIdx)
+    if (!send) {
+      return { handled: false, sent: false }
+    }
+    let context = extractWidgetContent(send)
+    if (!sendChanceRegex.test(context)) {
+      warnInfo(['目标好友已被赠送，无法再次赠送 {}', context], true)
+      LogFloaty.pushLog('目标好友已被赠送，无法再次赠送:' + context)
+      return { handled: true, sent: false }
+    }
+    debugInfo(['送ta机会按钮：{}', context])
+    if (!clickSendButton(send)) {
+      warnInfo(['点击送ta机会按钮失败 {}', context], true)
+      LogFloaty.pushWarningLog('点击送ta机会按钮失败:' + context)
+      return { handled: true, sent: false }
+    }
+    debugInfo(['点击了送ta机会'])
+    LogFloaty.pushLog('点击了送ta机会')
+    let newEnd = new Date().getTime() + 25000
+    targetEndTime = newEnd > targetEndTime ? newEnd : targetEndTime
+    sleep(1000)
+    // 点击空白区域 触发关闭蒙层
+    automator.click(violentClickPoints[0][0], violentClickPoints[0][1])
+    sleep(2000)
+    checkAndStartCollect()
+    return { handled: true, sent: true }
+  }
+
   if (showMoreFriend && targetSendName) {
-    // 尝试获取目标好友
+    // 尝试在快捷界面获取目标好友
     let targetFriend = widgetUtils.widgetGetOne(targetSendName, config.timeout_rain_find_friend || 3000)
     if (targetFriend) {
       LogFloaty.pushLog('快捷界面找到了目标好友')
-      targetFriend.parent().child(1).click()
-      infoLog(['点击了送ta机会'])
-      LogFloaty.pushLog('点击了送ta机会')
-      let newEnd = new Date().getTime() + 25000
-      targetEndTime = newEnd > targetEndTime ? newEnd : targetEndTime
-      sleep(1000)
-      // 点击空白区域 触发关闭蒙层
-      automator.click(violentClickPoints[0][0], violentClickPoints[0][1])
-      sleep(2000)
-      checkAndStartCollect()
-      return true
+      let quickResult = trySendToFriend(targetFriend)
+      if (quickResult.handled) {
+        if (!quickResult.sent && autoStartCollect) {
+          targetEndTime = new Date().getTime()
+        }
+        return quickResult.sent
+      }
     }
     automator.clickCenter(showMoreFriend)
     LogFloaty.pushLog('点击了更多好友')
@@ -267,35 +348,23 @@ function checkAndSendChance () {
     sleep(2000)
     LogFloaty.pushLog('查找目标好友中:' + targetSendName)
     let targetFriends = widgetUtils.widgetGetAll(targetSendName, config.timeout_rain_find_friend || 3000, false, null, { algorithm: 'PDFS' })
-    if (targetFriends) {
-      let matched = false
+    if (targetFriends && targetFriends.length > 0) {
+      let sent = false
+      let handled = false
       // 从尾部开始 避开默认显示的值
-      targetFriends.reverse().forEach(targetFriend => {
-        if (matched) return
-        infoLog(['找到了目标好友{} index{}', targetFriend.text(), targetFriend.indexInParent()])
-        let send = targetFriend.parent().child(targetFriend.indexInParent() + 1)
-        if (send) {
-          let context = send.text() || send.desc()
-          if (!/送TA机会/.test(context)) {
-            warnInfo(['目标好友已被赠送，无法再次赠送 {}', context], true)
-            LogFloaty.pushLog('目标好友已被赠送，无法再次赠送:' + context)
-            return false
-          }
-          infoLog(['送ta机会按钮：{}', send.text() || send.desc()], true)
-          send.click()
-          infoLog(['点击了送ta机会'])
-          LogFloaty.pushLog('点击了送ta机会')
-          let newEnd = new Date().getTime() + 25000
-          targetEndTime = newEnd > targetEndTime ? newEnd : targetEndTime
-          sleep(1000)
-          // 点击空白区域 触发关闭蒙层
-          automator.click(violentClickPoints[0][0], violentClickPoints[0][1])
-          sleep(2000)
-          checkAndStartCollect()
-          matched = true
+      targetFriends.reverse().forEach(friendNode => {
+        if (handled) return
+        infoLog(['找到了目标好友{} index{}', friendNode.text(), friendNode.indexInParent()])
+        let result = trySendToFriend(friendNode)
+        if (result.handled) {
+          handled = true
+          sent = result.sent
         }
       })
-
+      if (!sent && autoStartCollect) {
+        targetEndTime = new Date().getTime()
+      }
+      return sent
     } else {
       warnInfo(['未找到赠送对象'], true)
       LogFloaty.pushWarningLog('未找到赠送对象')
@@ -314,25 +383,306 @@ function checkAndSendChance () {
   return false
 }
 
+let collectRoundCount = 0
+let MAX_COLLECT_ROUNDS = 4
+let currentRoundId = 0
+let watchdogThread = null
+
+function buildRainEndRegex () {
+  let defaultPattern = '.*(去蚂蚁森林看看|送TA|能量拯救日榜|送好友机会|今日累计获取).*'
+  let configured = config.rain_end_content || defaultPattern
+  // 兼容旧版持久化配置中残留的“好友排名”，避免单场结算页存在“再来一次”时被“今日好友排名第N >”误判为无机会
+  configured = (configured + '')
+    .replace(/\(\.\*好友排名\.\*\)/g, '')
+    .replace(/\.\*好友排名\.\*/g, '')
+    .replace(/\|好友排名/g, '')
+    .replace(/好友排名\|/g, '')
+    .replace(/好友排名/g, '')
+    .replace(/\(\|/g, '(')
+    .replace(/\|\)/g, ')')
+    .replace(/\|\|+/g, '|')
+    .replace(/^\||\|$/g, '')
+    .trim()
+  let fallback = '.*(今日累计获取).*'
+  let isUsable = false
+  if (configured) {
+    try {
+      let testRe = new RegExp(configured)
+      // 防止剥离“好友排名”后退化为可匹配空串或任意无关文本的过宽正则（如 .*.*、()、.*().*）
+      if (!testRe.test('') && !testRe.test('无关占位文本__RAIN_END_SANITY__')) {
+        isUsable = true
+      }
+    } catch (e) {
+      debugInfo(['rain_end_content 清洗后正则无效，回退默认值：{} ({})', configured, e])
+    }
+  }
+  if (!isUsable) {
+    configured = defaultPattern
+  }
+  if (configured.indexOf('今日累计获取') >= 0) {
+    return configured
+  }
+  return '(' + configured + ')|(' + fallback + ')'
+}
+
+function captureScreenSilently () {
+  try {
+    if (automator && typeof automator.takeScreenshot === 'function') {
+      let a11yScreen = automator.takeScreenshot()
+      if (a11yScreen) {
+        return a11yScreen
+      }
+    }
+  } catch (e) {
+    debugInfo(['无障碍静默截图失败：{}', e])
+  }
+  try {
+    let captureInstance = com.stardust.autojs.core.image.capture.GlobalScreenCapture.getInstance()
+    if (captureInstance && captureInstance.hasPermission()) {
+      return captureScreen()
+    }
+  } catch (e) {
+    debugInfo(['MediaProjection静默截图失败：{}', e])
+  }
+  return null
+}
+
+function hasFuzzyButtonMatch (expectedText, ocrText) {
+  let expectedChars = ((expectedText || '') + '').replace(/\s+/g, '')
+  let actualChars = ((ocrText || '') + '').replace(/\s+/g, '')
+  if (!expectedChars || !actualChars) {
+    return false
+  }
+  let matchedCount = 0
+  for (let i = 0; i < expectedChars.length; i++) {
+    if (actualChars.indexOf(expectedChars[i]) >= 0) {
+      matchedCount++
+    }
+  }
+  // 允许艺术字偶发单字误识（如“立即开启”->“立印开启”），重合率 >= 50% 且至少命中 2 字即视为可见
+  return matchedCount >= 2 && (matchedCount / expectedChars.length) >= 0.5
+}
+
+function verifyStartButtonByOcr (startBtn, startRegex, options) {
+  if (!startBtn || !localOcrUtil || !localOcrUtil.enabled) {
+    return { status: 'unknown', text: '' }
+  }
+  let bounds = startBtn.bounds()
+  if (!bounds || bounds.width() <= 0 || bounds.height() <= 0) {
+    return { status: 'unknown', text: '' }
+  }
+  let opts = options || {}
+  let maxAttempts = Math.max(1, Number(opts.maxAttempts) || 1)
+  let retryDelay = Math.max(0, Number(opts.retryDelay) || 1200)
+  // 局部 OCR 核查前同步隐藏日志悬浮窗，避免自身日志文本（如“送ta机会按钮：送”）遮挡底部开始按钮导致误判 occluded
+  let hidLogFloaty = false
+  try {
+    if (LogFloaty && typeof LogFloaty.hide === 'function') {
+      LogFloaty.hide()
+      hidLogFloaty = true
+      sleep(150)
+    }
+  } catch (e) {
+    debugInfo(['隐藏日志悬浮窗失败：{}', e])
+  }
+  let lastResult = { status: 'unknown', text: '' }
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let screen = captureScreenSilently()
+    if (!screen) {
+      lastResult = { status: 'unknown', text: '' }
+      if (attempt < maxAttempts) {
+        sleep(retryDelay)
+        continue
+      }
+      break
+    }
+    try {
+      let pad = cvt(24)
+      let left = Math.max(0, bounds.left - pad)
+      let top = Math.max(0, bounds.top - pad)
+      let right = Math.min(screen.width, bounds.right + pad)
+      let bottom = Math.min(screen.height, bounds.bottom + pad)
+      let region = [left, top, Math.max(1, right - left), Math.max(1, bottom - top)]
+      let ocrItems = localOcrUtil.recognizeWithBounds(screen, region) || []
+      let combinedText = ocrItems.map(item => (item && (item.label || item.text || '')) + '').join(' ').trim()
+      let expectedText = extractWidgetContent(startBtn)
+      debugInfo(['开始按钮局部OCR核查({}/{}) region:{} expected:{} text:{}', attempt, maxAttempts, JSON.stringify(region), expectedText, combinedText])
+      if (!combinedText) {
+        lastResult = { status: 'unknown', text: '' }
+      } else if (startRegex.test(combinedText) || hasFuzzyButtonMatch(expectedText, combinedText)) {
+        return { status: 'matched', text: combinedText }
+      } else {
+        lastResult = { status: 'occluded', text: combinedText }
+      }
+    } catch (e) {
+      debugInfo(['开始按钮局部OCR核查异常：{}', e])
+      lastResult = { status: 'unknown', text: '' }
+    } finally {
+      try {
+        screen.recycle()
+      } catch (_) {}
+    }
+    if (attempt < maxAttempts) {
+      debugInfo(['开始按钮局部OCR核查未命中({})，等待{}ms后重试（等待Toast或临时浮层消失）', lastResult.text || lastResult.status, retryDelay])
+      sleep(retryDelay)
+    }
+  }
+  if (hidLogFloaty && !executeByAccountChanger && lastResult.status === 'unknown') {
+    try { LogFloaty.show() } catch (_) {}
+  }
+  return lastResult
+}
+
+function startAsyncCollectWatchdog (roundId, startBtn, startRegex) {
+  if (watchdogThread && watchdogThread.isAlive()) {
+    try {
+      watchdogThread.interrupt()
+    } catch (_) {}
+  }
+  watchdogThread = threads.start(function () {
+    try {
+      sleep(1500)
+      if (!isRunning || !clickRunning || currentRoundId !== roundId) {
+        return
+      }
+      let ended = widgetUtils.widgetGetOne(buildRainEndRegex(), 500)
+      let ocrCheck = !ended ? verifyStartButtonByOcr(startBtn, startRegex, { maxAttempts: 2, retryDelay: 1000 }) : null
+      if (ended || (ocrCheck && ocrCheck.status === 'occluded')) {
+        let reason = ended ? ('检测到结算页控件:' + (ended.text() || ended.desc())) : ('按钮区域OCR不匹配:' + ocrCheck.text)
+        warnInfo(['异步看门狗判定未进入能量雨({})，立即停止暴力点击', reason], true)
+        LogFloaty.pushWarningLog('未进入能量雨，自动停止点击')
+        clickRunning = false
+        checkAndSendChance()
+        changeButtonInfo()
+      }
+    } catch (e) {
+      debugInfo(['异步看门狗结束：{}', e])
+    }
+  })
+}
+
+function isInRainPage (timeout) {
+  let checkTimeout = timeout || 800
+  let titleWidget = widgetUtils.widgetGetById('com.alipay.multiplatform.phone.xriver_integration:id/textView_title', checkTimeout)
+  if (titleWidget) {
+    let titleText = extractWidgetContent(titleWidget)
+    if (/能量雨/.test(titleText)) {
+      return true
+    }
+    debugInfo(['当前页面标题不是能量雨：{}', titleText])
+  }
+  let readyRegex = config.rain_page_ready_content || '.*(返回蚂蚁森林|本场机会由好友|去蚂蚁森林看看|找更多能量).*'
+  return !!widgetUtils.widgetGetOne(readyRegex, checkTimeout)
+}
+
+function reopenRainPageByScheme () {
+  warnInfo(['两次返回未回到能量雨界面，关闭支付宝后通过Scheme重新打开'], true)
+  LogFloaty.pushWarningLog('关闭支付宝后通过Scheme重新打开能量雨')
+  let newEnd = new Date().getTime() + 25000
+  targetEndTime = newEnd > targetEndTime ? newEnd : targetEndTime
+  app.launch(config.package_name)
+  sleep(1000)
+  commonFunction.killCurrentApp()
+  sleep(1000)
+  app.startActivity({
+    action: 'VIEW',
+    data: 'alipays://platformapi/startapp?appId=68687791',
+    packageName: config.package_name
+  })
+  let confirm = widgetUtils.widgetGetOne(config.rain_open_confirm_content || '^打开$', 3000)
+  if (confirm) {
+    automator.clickCenter(confirm)
+  }
+  let readyRegex = config.rain_page_ready_content || '.*(返回蚂蚁森林|本场机会由好友|去蚂蚁森林看看|找更多能量).*'
+  let ready = widgetUtils.widgetWaiting(readyRegex)
+  if (ready && commonFunction.myCurrentPackage() == config.package_name) {
+    infoLog(['重新通过Scheme打开能量雨界面成功'])
+    LogFloaty.pushLog('重新打开能量雨界面成功')
+    return true
+  }
+  return isInRainPage(1500)
+}
+
+function ensureInRainPage (maxBackAttempts) {
+  let attempts = maxBackAttempts || 2
+  if (isInRainPage(800)) {
+    return true
+  }
+  for (let i = 1; i <= attempts; i++) {
+    warnInfo(['当前不在能量雨界面（可能误触了活动控件），尝试第{}次返回', i], true)
+    LogFloaty.pushWarningLog('当前不在能量雨界面，尝试返回(' + i + '/' + attempts + ')')
+    back()
+    sleep(1500)
+    if (isInRainPage(1200)) {
+      infoLog(['已成功返回能量雨界面'])
+      LogFloaty.pushLog('已成功返回能量雨界面')
+      return true
+    }
+  }
+  if (reopenRainPageByScheme()) {
+    return true
+  }
+  errorInfo(['关闭重开后仍未能回到能量雨界面，中止本轮判定'], true)
+  LogFloaty.pushErrorLog('未能回到能量雨界面，中止本轮判定')
+  return false
+}
+
 function checkAndStartCollect () {
   config._execute_finding = true
-  let startBtn = widgetUtils.widgetGetOne(config.rain_start_content || '开始拯救绿色能量|再来一次|立即开启|开始能量.*', 1000)
+  if (!ensureInRainPage(2)) {
+    if (autoStartCollect) {
+      targetEndTime = new Date().getTime()
+    }
+    config._execute_finding = false
+    return
+  }
+  let startPattern = config.rain_start_content || '开始拯救绿色能量|再来一次|立即开启|开始能量.*'
+  let startRegex = new RegExp(startPattern)
+  let startBtn = widgetUtils.widgetGetOne(startPattern, 1000)
   if (startBtn) {
-    let ended = widgetUtils.widgetGetOne(config.rain_end_content || '.*去蚂蚁森林看看.*', 1000)
-    if (ended) {
-      warnInfo(['今日机会已用完或者需要好友助力'], true)
+    // 先移开自身悬浮按钮窗口，避免遮挡开始按钮导致局部 OCR 误判或点击被拦截
+    ui.post(() => {
+      clickButtonWindow.setPosition(-cvt(150), config.device_height * 0.65)
+    })
+    sleep(250)
+    let ocrPreCheck = verifyStartButtonByOcr(startBtn, startRegex, { maxAttempts: 4, retryDelay: 1200 })
+    if (ocrPreCheck.status === 'occluded') {
+      warnInfo(['开始按钮连续{}次核查均疑似被遮挡，最后局部OCR识别为：{}，跳过暴力点击', 4, ocrPreCheck.text], true)
+      LogFloaty.pushWarningLog('开始按钮被遮挡，跳过盲目点击')
+      changeButtonInfo()
       checkAndSendChance()
       config._execute_finding = false
       return
     }
+    let ended = widgetUtils.widgetGetOne(buildRainEndRegex(), 1000)
+    if (ended) {
+      let startBtnText = extractWidgetContent(startBtn)
+      if (ocrPreCheck.status === 'matched' && /再来一次/.test(startBtnText)) {
+        debugInfo(['检测到结算页文本({})，但局部OCR已确认“再来一次”按钮真实可见({})，继续执行下一场', extractWidgetContent(ended), ocrPreCheck.text])
+      } else {
+        warnInfo(['今日机会已用完或者需要好友助力（匹配到：{}）', extractWidgetContent(ended)], true)
+        changeButtonInfo()
+        checkAndSendChance()
+        config._execute_finding = false
+        return
+      }
+    }
+    if (collectRoundCount >= MAX_COLLECT_ROUNDS) {
+      warnInfo(['已达到单次最大能量雨收集轮数({})，停止继续点击', MAX_COLLECT_ROUNDS], true)
+      LogFloaty.pushWarningLog('已达到单次最大收集轮数，停止继续点击')
+      if (autoStartCollect) {
+        targetEndTime = new Date().getTime()
+      }
+      changeButtonInfo()
+      config._execute_finding = false
+      return
+    }
+    collectRoundCount++
+    let roundId = ++currentRoundId
     config._execute_finding = false
     writeLock.lock()
     try {
       LogFloaty.pushLog('点击音量下键可以停止运行')
-      ui.post(() => {
-        clickButtonWindow.setPosition(-cvt(150), config.device_height * 0.65)
-      })
-      sleep(250)
       automator.clickCenter(startBtn)
       startTimestamp = new Date().getTime()
       clickRunning = true
@@ -342,6 +692,9 @@ function checkAndStartCollect () {
       targetEndTime = targetEndTime > new Date().getTime() + 30000 ? targetEndTime : new Date().getTime() + 30000
     } finally {
       writeLock.unlock()
+    }
+    if (ocrPreCheck.status === 'unknown') {
+      startAsyncCollectWatchdog(roundId, startBtn, startRegex)
     }
   } else {
     warnInfo(['未能找到开始拯救按钮，可能已经没有机会了'], true)
@@ -446,6 +799,9 @@ commonFunction.registerOnEngineRemoved(function () {
   runningQueueDispatcher.removeRunningTask()
   isRunning = false
   clickThread.interrupt()
+  if (watchdogThread && watchdogThread.isAlive()) {
+    watchdogThread.interrupt()
+  }
 })
 
 // ---------------------
@@ -469,16 +825,24 @@ function openRainPage (reopen) {
   floatyBtnInstance.changeButtonText('openRainPage', '正在打开能量雨界面')
   floatyBtnInstance.changeButtonStyle('openRainPage', null, '#f36838')
   starting = true
-  app.startActivity({
-    action: 'VIEW',
-    data: 'alipays://platformapi/startapp?appId=20000067&url=' + encodeURIComponent('https://68687791.h5app.alipay.com/www/index.html'),
-    packageName: config.package_name
-  })
-  let confirm = widgetUtils.widgetGetOne(/^打开$/, 3000)
-  if (confirm) {
-    automator.clickCenter(confirm)
+  let readyRegex = config.rain_page_ready_content || '.*(返回蚂蚁森林|本场机会由好友|去蚂蚁森林看看|找更多能量).*'
+  let rainPageReady = false
+  if (!reopen && commonFunction.myCurrentPackage() == config.package_name) {
+    rainPageReady = !!widgetUtils.widgetGetOne(readyRegex, 800)
   }
-  if (!widgetUtils.widgetWaiting('.*(返回蚂蚁森林|本场机会由好友|去蚂蚁森林看看).*') || !commonFunction.myCurrentPackage() == config.package_name) {
+  if (!rainPageReady) {
+    app.startActivity({
+      action: 'VIEW',
+      data: 'alipays://platformapi/startapp?appId=68687791',
+      packageName: config.package_name
+    })
+    let confirm = widgetUtils.widgetGetOne(config.rain_open_confirm_content || '^打开$', 3000)
+    if (confirm) {
+      automator.clickCenter(confirm)
+    }
+    rainPageReady = widgetUtils.widgetWaiting(readyRegex)
+  }
+  if (!rainPageReady || commonFunction.myCurrentPackage() != config.package_name) {
     errorInfo(['打开能量雨界面失败'], true)
     LogFloaty.pushWarningLog('打开能量雨界面失败')
     if (reopen) {
@@ -519,7 +883,7 @@ function setDisplayText (textContent, x, y) {
 }
 
 function checkHasValidation () {
-  let validationWidget = widgetUtils.widgetGetOne('.*请进行验证|服务器开小差了.*', 1000)
+  let validationWidget = widgetUtils.widgetGetOne(config.rain_verify_content || '.*请进行验证|服务器开小差了.*', 1000)
   if (validationWidget || config._mock_verify) {
     LogFloaty.pushWarningLog('有验证，请手动执行')
     NotificationHelper.createNotification('能量雨执行异常', '存在人机验证，请手动执行')
@@ -538,7 +902,7 @@ function checkHasValidation () {
     }
     // 开启了验证延迟 此时交给用户手动处理 增加延迟关闭时间
     if (config.suspend_rain_while_verify) {
-      targetEndTime = new Date().getTime() + (config.suspend_rain_while_verify_timeout || 120) * 1000
+      targetEndTime = new Date().getTime() + config.suspend_rain_timeout * 1000
     }
     return true
   }
@@ -551,13 +915,18 @@ function checkAndCloseVibrate () {
   let moreIcon = widgetUtils.widgetGetById('com.alipay.multiplatform.phone.xriver_integration:id/imageButton_rightButton1', 1000)
   if (moreIcon) {
     moreIcon.click()
-    let closedOrOpen = widgetUtils.alternativeWidget('关闭震动', '打开震动', 1000, true)
+    let openVibrateRegex = config.rain_open_vibrate_content || '打开震动|开启震动'
+    if (openVibrateRegex === '打开震动') {
+      openVibrateRegex = '打开震动|开启震动'
+    }
+    let closedOrOpen = widgetUtils.alternativeWidget(config.rain_close_vibrate_content || '关闭震动', openVibrateRegex, 1000, true)
     if (closedOrOpen.value == 1) {
       LogFloaty.pushLog('关闭震动')
       automator.clickCenter(closedOrOpen.target)
     } else {
       LogFloaty.pushLog('已关闭震动')
-      automator.clickCenter(moreIcon)
+      // 点击空白区域收起菜单，避免再次点击 moreIcon 引起闪烁或重开
+      automator.click(config.device_width / 2, cvt(450))
     }
   }
 }

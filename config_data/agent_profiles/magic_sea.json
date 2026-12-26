@@ -1,0 +1,266 @@
+{
+  "taskId": "magic_sea",
+  "name": "神奇海洋任务执行",
+  "enabled": true,
+  "taskFamily": "magic_sea_browsing",
+  "experience": {
+    "enabled": true,
+    "maxResults": 3,
+    "minScore": 60
+  },
+  "runtime": {
+    "mode": "hybrid",
+    "maxRounds": 120,
+    "maxNoProgressRounds": 5
+  },
+  "goal": "完成神奇海洋任务列表中的可执行浏览任务并领取奖励",
+  "maxRounds": 120,
+  "tools": [
+    "state.observe",
+    "accessibility.find",
+    "accessibility.snapshot",
+    "ocr.recognize",
+    "vision.recognize",
+    "action.tap",
+    "action.swipe",
+    "action.back",
+    "action.back_until",
+    "action.open_magic_sea_task_list",
+    "action.claim_magic_sea_reward",
+    "action.scroll_browse",
+    "action.sleep",
+    "action.wait_until"
+  ],
+  "observe": {
+    "includeOcr": true,
+    "includeAccessibility": true,
+    "includeVision": false
+  },
+  "perception": {
+    "mode": "local_first",
+    "primary": "local",
+    "fallback": "none",
+    "enableVlmFallback": false,
+    "provider": "bigmodel",
+    "promptCode": "browse_task_page_perception",
+    "prompt": "请识别当前神奇海洋任务列表页面类型和可见元素，只输出 JSON。",
+    "outputSchema": "hybrid_page_perception",
+    "minConfidence": 0.55,
+    "vlmFallbackMinConfidence": 0.55,
+    "timeout": 45000,
+    "refreshPolicy": "stage_or_page_change",
+    "fallbackWhen": [
+      "local_unknown",
+      "local_no_actionable_target",
+      "local_conflict",
+      "accessibility_unavailable",
+      "ocr_unavailable",
+      "last_tool_failed"
+    ],
+    "localDecision": {
+      "certainty": ["deterministic", "actionable", "informational", "unknown", "conflict", "risk"],
+      "riskLevel": ["safe", "caution", "danger"],
+      "actionability": ["direct", "indirect", "readonly", "unsafe"]
+    },
+    "localRules": {
+      "rewardKeywords": ["立即领取"],
+      "taskEntryKeywords": ["去看看", "去逛逛"],
+      "doneKeywords": ["全部完成", "暂无任务", "已完成", "没有更多", "今日已完成"],
+      "contentKeywords": ["继续浏览", "浏览中", "倒计时", "滑动浏览"],
+      "popupRiskKeywords": ["授权", "允许", "同意", "支付", "安装", "登录", "打开外部应用", "打开第三方应用", "授权登录", "确认授权", "同意协议"],
+      "safeCloseKeywords": ["关闭", "取消", "稍后", "返回", "收下"],
+      "taskListAnchorKeywords": ["做任务领奖励"],
+      "taskListAnchorMatchMode": "any",
+      "taskTitleBlacklistKeywords": [],
+      "thirdPartyPackagePolicy": "non_alipay_as_third_party"
+    }
+  },
+  "rewardAction": {
+    "tool": "action.claim_magic_sea_reward",
+    "arguments": {
+      "claimText": "立即领取",
+      "confirmText": "收下",
+      "claimTimeout": 1000,
+      "confirmRetry": 3,
+      "confirmRetryInterval": 500,
+      "confirmDelay": 500
+    }
+  },
+  "logging": {
+    "includeCodeLocation": true,
+    "rawTextPreviewLength": 80,
+    "argumentPreviewLength": 120,
+    "promptPreview": false,
+    "observationPreview": true
+  },
+  "stages": [
+    {
+      "id": "confirm_list",
+      "name": "确认神奇海洋任务列表",
+      "allowedTools": ["state.observe", "vision.recognize", "action.back", "action.back_until", "action.tap", "action.open_magic_sea_task_list"],
+      "expectedPageTypes": ["task_list", "popup", "unknown"],
+      "expectedEffects": { "anyOf": [{ "type": "pageTypeChanged" }, { "type": "pageTypeIs", "value": "task_list" }] }
+    },
+    {
+      "id": "find_task",
+      "name": "寻找神奇海洋可执行任务",
+      "allowedTools": ["state.observe", "vision.recognize", "action.tap", "action.swipe", "action.sleep"],
+      "expectedPageTypes": ["task_list", "reward_ready", "all_done"],
+      "expectedEffects": { "anyOf": [{ "type": "pageTypeChanged" }, { "type": "completionMatched" }] },
+      "actionEffects": {
+        "action.tap:task_entry": { "anyOf": [{ "type": "pageTypeIs", "value": "content_page" }, { "type": "packageChanged", "allowedPackages": ["com.eg.android.AlipayGphone"] }] }
+      }
+    },
+    {
+      "id": "enter_content",
+      "name": "进入内容页",
+      "allowedTools": ["state.observe", "vision.recognize", "action.sleep", "action.back", "action.back_until", "action.open_magic_sea_task_list"],
+      "expectedPageTypes": ["content_page", "third_party", "popup", "unknown"],
+      "expectedEffects": { "anyOf": [{ "type": "pageTypeIs", "value": "content_page" }, { "type": "packageChanged" }] }
+    },
+    {
+      "id": "wait_content",
+      "name": "浏览停留",
+      "allowedTools": ["state.observe", "vision.recognize", "action.sleep", "action.wait_until", "action.scroll_browse", "action.back", "action.open_magic_sea_task_list"],
+      "expectedPageTypes": ["content_page", "third_party", "reward_ready"],
+      "expectedEffects": { "anyOf": [{ "type": "pageTypeChanged" }, { "type": "targetStateIs", "targetRole": "browse_status", "value": "completed" }] }
+    },
+    {
+      "id": "return_list",
+      "name": "返回神奇海洋任务列表",
+      "allowedTools": ["state.observe", "vision.recognize", "action.back", "action.back_until", "action.open_magic_sea_task_list", "action.tap", "action.sleep"],
+      "expectedPageTypes": ["task_list", "popup", "unknown", "third_party"],
+      "expectedEffects": { "anyOf": [{ "type": "pageTypeIs", "value": "task_list" }, { "type": "packageIs", "value": "com.eg.android.AlipayGphone" }] }
+    },
+    {
+      "id": "claim_reward",
+      "name": "领取神奇海洋奖励",
+      "allowedTools": ["state.observe", "vision.recognize", "ocr.recognize", "action.tap", "action.sleep", "action.claim_magic_sea_reward"],
+      "expectedPageTypes": ["task_list", "reward_ready", "popup"],
+      "expectedEffects": { "anyOf": [{ "type": "pageTypeChanged" }, { "type": "targetStateIs", "targetRole": "reward", "value": "claimed" }] }
+    }
+  ],
+  "contentActions": [
+    {
+      "id": "magic_sea_scroll_browse_puzzle",
+      "name": "滑动浏览得拼图",
+      "match": {
+        "pageTypes": ["content_page"],
+        "textAny": ["滑动浏览得拼图"],
+        "source": "accessibility"
+      },
+      "action": {
+        "tool": "action.scroll_browse",
+        "arguments": {
+          "duration": 15000,
+          "interval": 1000,
+          "directionPattern": "alternating",
+          "reason": "滑动浏览得拼图"
+        }
+      }
+    }
+  ],
+  "guardrails": {
+    "maxRounds": 120,
+    "maxRecoveryAttempts": 8,
+    "maxSameActionRepeats": 2,
+    "maxSameCoordinateRepeats": 2,
+    "maxConsecutiveNoTask": 3,
+    "tapBounds": {
+      "minX": 0,
+      "minY": 0,
+      "maxXFromScreen": true,
+      "maxYFromScreen": true
+    },
+    "riskyPageRecoveryTools": ["action.open_magic_sea_task_list"],
+    "forbidden": [
+      "不要点击支付、授权登录、打开外部 App 的确认按钮",
+      "不要执行未在 tools 中声明的工具",
+      "不要在模型低置信度或本地不确定状态下连续点击同一坐标",
+      "不要点击安装、允许、同意协议等高风险按钮"
+    ]
+  },
+  "recovery": {
+    "unknownPage": {
+      "maxAttempts": 3,
+      "sequence": ["observe", "close_popup_if_visible", "back", "observe"]
+    },
+    "popup": {
+      "strategy": "close_or_back_then_observe",
+      "maxAttempts": 3
+    },
+    "thirdParty": {
+      "strategy": "open_magic_sea_task_list",
+      "maxAttempts": 4
+    },
+    "reopenTaskList": {
+      "tool": "action.open_magic_sea_task_list",
+      "arguments": {
+        "appId": "2021003115672468",
+        "openDialogText": "打开",
+        "rewardButtonOcrText": "奖励",
+        "rewardButtonRegion": [720, 1450, 360, 500],
+        "seaInfoText": "神奇海洋",
+        "taskDrawerOcrText": "做任务领奖励",
+        "drawerVerifyRetry": 3,
+        "drawerVerifyInterval": 500,
+        "waitAfterOpen": 1000,
+        "waitBeforeRewardOcr": 1000
+      }
+    },
+    "lowConfidence": {
+      "strategy": "refresh_vlm_perception_then_llm_decide",
+      "maxAttempts": 2
+    },
+    "parseError": {
+      "strategy": "retry_with_error_feedback",
+      "maxAttempts": 1
+    }
+  },
+  "completion": {
+    "successWhen": [
+      "pageType == all_done",
+      "consecutiveNoTask >= maxConsecutiveNoTask",
+      "LLM finish.success == true 且 Guard 认可"
+    ],
+    "failWhen": [
+      "round >= maxRounds",
+      "用户取消"
+    ],
+    "recoverWhen": [
+      "recoveryAttempts > maxRecoveryAttempts 时重新打开任务界面并继续，直到 round >= maxRounds",
+      "重复动作或重复坐标由 Guard 拒绝并进入 recovery/reopen，直到 round >= maxRounds"
+    ]
+  },
+  "prompts": {
+    "system": "你是移动端自动化任务规划大脑。你必须优先结合本地无障碍/OCR 感知、当前阶段和历史结果逐轮决策；本地感知使用 certainty、riskLevel、evidence、actionableElements 表示确定性和证据，不使用 confidence；VLM confidence 仅表示模型置信度。你只能输出可解析 JSON。",
+    "role": "你正在执行神奇海洋任务列表型移动端任务，需要反复从列表进入任务页、等待完成、返回列表、领取奖励并继续处理下一个任务。",
+    "workflow": [
+      "本地无障碍/OCR 感知是默认判断来源；VLM fallback 只表示补充页面感知，不代表必须执行的动作。",
+      "任何开始检查可领取奖励或可执行任务之前，都必须先通过神奇海洋任务列表锚点确认当前处于任务列表界面。",
+      "每次回到任务列表后，必须先检查是否存在立即领取按钮。",
+      "如果存在可领取奖励，调用 action.claim_magic_sea_reward 完成立即领取和收下确认。",
+      "如果没有可领取奖励，再查找未完成的去看看、去逛逛任务入口。",
+      "进入内容页、小程序页、WebView 或第三方页后，不要立即返回，应等待配置的停留时间。",
+      "等待结束后，如需重新打开任务入口，调用 action.open_magic_sea_task_list。",
+      "弹窗只能关闭或返回，禁止点击授权、支付、安装、允许、打开、同意协议等按钮。",
+      "连续多次没有发现新任务和可领取奖励时，输出 finish.success=true。"
+    ],
+    "success": "当任务列表中没有未完成任务、没有可领取奖励，或页面明确显示全部完成、暂无任务时，判断任务完成。",
+    "retry": "如果返回后页面未加载完整，先等待并重新观察；如果找不到任务入口，可尝试下滑列表后再次观察。连续多次没有新任务入口和可领取奖励时再结束。",
+    "forbidden": "不要重复点击已完成、已领取、已失效的任务。不要在内容页未等待足够时间时提前返回。不要点击明显与浏览任务无关的广告、授权、支付、安装、打开第三方应用等入口。不要在第三方应用深层页面继续随机点击。"
+  },
+  "runtimeHints": {
+    "defaultStaySeconds": 15,
+    "defaultStayMilliseconds": 15000,
+    "listReloadWaitSeconds": 2,
+    "maxConsecutiveNoTask": 3,
+    "maxBrowseTaskRounds": 120,
+    "returnListMaxBack": 5,
+    "returnListBackInterval": 1000,
+    "returnListTimeoutPerCheck": 1200,
+    "maxReturnListVerifyAttempts": 2,
+    "maxTaskListVerifyAttempts": 2,
+    "maxUnknownBackAttempts": 1
+  }
+}

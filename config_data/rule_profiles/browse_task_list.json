@@ -1,0 +1,548 @@
+{
+  "taskId": "browse_task_list",
+  "name": "看一看任务列表",
+  "enabled": true,
+  "taskFamily": "task_browsing",
+  "runtime": {
+    "maxRounds": 160,
+    "maxNoProgressRounds": 5
+  },
+  "maxRounds": 160,
+  "tools": [
+    "state.observe",
+    "accessibility.find",
+    "accessibility.snapshot",
+    "ocr.recognize",
+    "vision.recognize",
+    "action.tap",
+    "action.swipe",
+    "action.back",
+    "action.back_until",
+    "action.open_alipay_ant_forest_reward",
+    "action.claim_alipay_ant_forest_reward",
+    "action.dismiss_overlay_by_ocr",
+    "action.scroll_browse",
+    "action.sleep",
+    "action.wait_until"
+  ],
+  "observe": {
+    "includeOcr": true,
+    "includeAccessibility": true,
+    "includeVision": false
+  },
+  "perception": {
+    "mode": "local_first",
+    "primary": "local",
+    "fallback": "none",
+    "enableVlmFallback": false,
+    "provider": "bigmodel",
+    "promptCode": "browse_task_page_perception",
+    "prompt": "请识别当前页面类型和可见元素，只输出 JSON。字段：pageType(task_list/content_page/reward_ready/all_done/popup/third_party/unknown), confidence(0-1，仅表示 VLM 模型置信度), rawText, visibleElements(type,text,bounds,center,confidence), warnings。不要输出下一步动作。",
+    "outputSchema": "hybrid_page_perception",
+    "minConfidence": 0.55,
+    "vlmFallbackMinConfidence": 0.55,
+    "timeout": 45000,
+    "refreshPolicy": "stage_or_page_change",
+    "fallbackWhen": [
+      "local_unknown",
+      "local_no_actionable_target",
+      "local_conflict",
+      "accessibility_unavailable",
+      "ocr_unavailable",
+      "last_tool_failed"
+    ],
+    "localDecision": {
+      "certainty": [
+        "deterministic",
+        "actionable",
+        "informational",
+        "unknown",
+        "conflict",
+        "risk"
+      ],
+      "riskLevel": [
+        "safe",
+        "caution",
+        "danger"
+      ],
+      "actionability": [
+        "direct",
+        "indirect",
+        "readonly",
+        "unsafe"
+      ]
+    },
+    "localRules": {
+      "rewardKeywords": [
+        "领取奖励",
+        "立即领取"
+      ],
+      "taskEntryKeywords": [
+        "看一看",
+        "浏览",
+        "去完成",
+        "去看看",
+        "逛一逛",
+        "去守护",
+        "去领取",
+        "去打卡",
+        "去参与"
+      ],
+      "doneKeywords": [
+        "全部完成",
+        "暂无任务",
+        "已完成",
+        "没有更多",
+        "今日已完成"
+      ],
+      "contentKeywords": [
+        "继续浏览",
+        "阅读",
+        "倒计时",
+        "浏览中"
+      ],
+      "popupRiskKeywords": [
+        "授权",
+        "允许",
+        "同意",
+        "支付",
+        "安装",
+        "登录",
+        "打开外部应用",
+        "打开第三方应用",
+        "授权登录",
+        "确认授权",
+        "同意协议"
+      ],
+      "safeCloseKeywords": [
+        "关闭",
+        "取消",
+        "稍后",
+        "返回"
+      ],
+      "taskListAnchorKeywords": [
+        "关闭奖励弹窗",
+        "我的活力值",
+        "限时挑战",
+        "更多任务",
+        "今日累计奖励",
+        "一键浇水",
+        "全部绿色行为攻略页"
+      ],
+      "taskListAnchorMatchMode": "any",
+      "taskTitleBlacklistKeywords": [
+        "蚂蚁阿福",
+        "看病保障",
+        "旧衣回收",
+        "书旗",
+        "直播",
+        "领支付红包",
+        "一键浇水",
+        "给随机好友",
+        "消息提醒",
+        "践行绿色行为"
+      ],
+      "thirdPartyPackagePolicy": "non_alipay_as_third_party"
+    }
+  },
+  "rewardAction": {
+    "tool": "action.claim_alipay_ant_forest_reward",
+    "arguments": {
+      "claimTexts": [
+        "领取奖励",
+        "立即领取"
+      ],
+      "alwaysProbeImmediateLottery": true,
+      "immediateLotteryRegex": "立即抽奖",
+      "immediateLotteryPopupDelay": 1200,
+      "immediateLotteryRetry": 2,
+      "immediateLotteryRetryInterval": 600,
+      "immediateLotteryPostClickDelay": 3000,
+      "immediateLotteryConfirmRegex": "^(收下奖励|开心收下|收下|知道了|立即收下|关闭)$",
+      "immediateLotteryConfirmRetry": 6,
+      "immediateLotteryConfirmInterval": 800,
+      "immediateLotteryRewardKeywords": [
+        "抽奖",
+        "机会"
+      ],
+      "immediateLotteryFallbackRepeatThreshold": 2
+    }
+  },
+  "overlayActions": [
+    {
+      "id": "dismiss_forest_treasure_lottery_overlay",
+      "match": {
+        "pageTypes": [
+          "unknown",
+          "popup",
+          "task_list",
+          "reward_ready"
+        ],
+        "textAny": [
+          "立即抽奖",
+          "赶紧点击抽奖吧"
+        ]
+      },
+      "action": {
+        "tool": "action.dismiss_overlay_by_ocr",
+        "arguments": {
+          "regex": "立即抽奖",
+          "retry": 2,
+          "retryInterval": 600,
+          "postClickDelay": 3000,
+          "confirmRegex": "^(收下奖励|开心收下|收下|知道了|立即收下|关闭)$",
+          "confirmRetry": 6,
+          "confirmInterval": 800,
+          "reason": "关闭森林寻宝抽奖悬浮窗遮挡"
+        }
+      }
+    },
+    {
+      "id": "dismiss_forest_treasure_lottery_result_overlay",
+      "match": {
+        "pageTypes": [
+          "unknown",
+          "popup",
+          "task_list",
+          "reward_ready"
+        ],
+        "textAny": [
+          "收下奖励",
+          "开心收下",
+          "立即收下"
+        ]
+      },
+      "action": {
+        "tool": "action.dismiss_overlay_by_ocr",
+        "arguments": {
+          "regex": "^(收下奖励|开心收下|立即收下)$",
+          "retry": 2,
+          "retryInterval": 500,
+          "postClickDelay": 800,
+          "reason": "关闭森林寻宝抽奖结果弹窗遮挡"
+        }
+      }
+    }
+  ],
+  "logging": {
+    "includeCodeLocation": true,
+    "rawTextPreviewLength": 80,
+    "argumentPreviewLength": 120,
+    "promptPreview": false,
+    "observationPreview": true
+  },
+  "stages": [
+    {
+      "id": "confirm_list",
+      "name": "确认任务列表",
+      "allowedTools": [
+        "state.observe",
+        "vision.recognize",
+        "action.back",
+        "action.back_until",
+        "action.tap",
+        "action.open_alipay_ant_forest_reward",
+        "action.dismiss_overlay_by_ocr"
+      ],
+      "expectedPageTypes": [
+        "task_list",
+        "popup",
+        "unknown"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          {
+            "type": "pageTypeChanged"
+          },
+          {
+            "type": "pageTypeIs",
+            "value": "task_list"
+          }
+        ]
+      }
+    },
+    {
+      "id": "find_task",
+      "name": "寻找可执行任务",
+      "allowedTools": [
+        "state.observe",
+        "vision.recognize",
+        "action.tap",
+        "action.swipe",
+        "action.sleep",
+        "action.dismiss_overlay_by_ocr"
+      ],
+      "expectedPageTypes": [
+        "task_list",
+        "reward_ready",
+        "all_done"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          {
+            "type": "pageTypeChanged"
+          },
+          {
+            "type": "completionMatched"
+          }
+        ]
+      },
+      "actionEffects": {
+        "action.tap:task_entry": {
+          "anyOf": [
+            {
+              "type": "pageTypeIs",
+              "value": "content_page"
+            },
+            {
+              "type": "packageChanged",
+              "allowedPackages": [
+                "com.eg.android.AlipayGphone"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "enter_content",
+      "name": "进入内容页",
+      "allowedTools": [
+        "state.observe",
+        "vision.recognize",
+        "action.sleep",
+        "action.back",
+        "action.back_until",
+        "action.open_alipay_ant_forest_reward",
+        "action.dismiss_overlay_by_ocr"
+      ],
+      "expectedPageTypes": [
+        "content_page",
+        "third_party",
+        "popup",
+        "unknown"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          {
+            "type": "pageTypeIs",
+            "value": "content_page"
+          },
+          {
+            "type": "packageChanged"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wait_content",
+      "name": "浏览停留",
+      "allowedTools": [
+        "state.observe",
+        "vision.recognize",
+        "action.scroll_browse",
+        "action.sleep",
+        "action.wait_until",
+        "action.back",
+        "action.open_alipay_ant_forest_reward",
+        "action.dismiss_overlay_by_ocr"
+      ],
+      "expectedPageTypes": [
+        "content_page",
+        "third_party",
+        "reward_ready"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          {
+            "type": "pageTypeChanged"
+          },
+          {
+            "type": "targetStateIs",
+            "targetRole": "browse_status",
+            "value": "completed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "return_list",
+      "name": "返回任务列表",
+      "allowedTools": [
+        "state.observe",
+        "vision.recognize",
+        "action.back",
+        "action.back_until",
+        "action.open_alipay_ant_forest_reward",
+        "action.dismiss_overlay_by_ocr",
+        "action.tap",
+        "action.sleep"
+      ],
+      "expectedPageTypes": [
+        "task_list",
+        "popup",
+        "unknown",
+        "third_party"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          {
+            "type": "pageTypeIs",
+            "value": "task_list"
+          },
+          {
+            "type": "packageIs",
+            "value": "com.eg.android.AlipayGphone"
+          }
+        ]
+      }
+    },
+    {
+      "id": "claim_reward",
+      "name": "领取奖励",
+      "allowedTools": [
+        "state.observe",
+        "vision.recognize",
+        "ocr.recognize",
+        "action.tap",
+        "action.sleep",
+        "action.claim_alipay_ant_forest_reward",
+        "action.dismiss_overlay_by_ocr"
+      ],
+      "expectedPageTypes": [
+        "task_list",
+        "reward_ready",
+        "popup"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          {
+            "type": "pageTypeChanged"
+          },
+          {
+            "type": "targetStateIs",
+            "targetRole": "reward",
+            "value": "claimed"
+          }
+        ]
+      }
+    }
+  ],
+  "guardrails": {
+    "maxRounds": 160,
+    "maxRecoveryAttempts": 8,
+    "maxSameActionRepeats": 2,
+    "maxSameCoordinateRepeats": 2,
+    "maxConsecutiveNoTask": 4,
+    "tapBounds": {
+      "minX": 0,
+      "minY": 0,
+      "maxXFromScreen": true,
+      "maxYFromScreen": true
+    },
+    "riskyPageRecoveryTools": [
+      "action.open_alipay_ant_forest_reward",
+      "action.dismiss_overlay_by_ocr"
+    ],
+    "forbidden": [
+      "不要点击支付、授权登录、打开外部 App 的确认按钮",
+      "不要执行未在 tools 中声明的工具",
+      "不要在模型低置信度或本地不确定状态下连续点击同一坐标",
+      "不要点击安装、允许、同意协议等高风险按钮"
+    ]
+  },
+  "recovery": {
+    "unknownPage": {
+      "maxAttempts": 3,
+      "sequence": [
+        "observe",
+        "close_popup_if_visible",
+        "back",
+        "observe"
+      ]
+    },
+    "popup": {
+      "strategy": "close_or_back_then_observe",
+      "maxAttempts": 3
+    },
+    "thirdParty": {
+      "strategy": "open_ant_forest_then_ocr_reward",
+      "maxAttempts": 4
+    },
+    "reopenTaskList": {
+      "tool": "action.open_alipay_ant_forest_reward",
+      "arguments": {
+        "rewardRegex": "领奖励|领取奖励",
+        "waitAfterOpen": 3000,
+        "retry": 3,
+        "retryInterval": 1000,
+        "homeBeforeOpen": true,
+        "homeWait": 800
+      }
+    }
+  },
+  "completion": {
+    "successWhen": [
+      "pageType == all_done",
+      "consecutiveNoTask >= maxConsecutiveNoTask"
+    ],
+    "failWhen": [
+      "round >= maxRounds",
+      "用户取消"
+    ],
+    "recoverWhen": [
+      "recoveryAttempts > maxRecoveryAttempts 时重新打开任务界面并继续，直到 round >= maxRounds",
+      "重复动作或重复坐标由 Guard 拒绝并进入 recovery/reopen，直到 round >= maxRounds"
+    ]
+  },
+  "runtimeHints": {
+    "defaultStaySeconds": 15,
+    "defaultStayMilliseconds": 15000,
+    "enterContentWaitMilliseconds": 3000,
+    "defaultContentBrowseTool": "action.scroll_browse",
+    "defaultScrollBrowseInterval": 1500,
+    "listReloadWaitSeconds": 2,
+    "maxConsecutiveNoTask": 4,
+    "maxBrowseTaskRounds": 160,
+    "returnListMaxBack": 5,
+    "returnListBackInterval": 1000,
+    "returnListTimeoutPerCheck": 1200,
+    "maxReturnListVerifyAttempts": 2,
+    "maxTaskListVerifyAttempts": 2,
+    "maxUnknownBackAttempts": 1,
+    "allowedThirdPartyBrowsePackages": [
+      "com.taobao.taobao"
+    ],
+    "thirdPartyBrowseStayMilliseconds": 16000,
+    "appInstallSkipKeywords": [
+      "下载并打开",
+      "立即下载",
+      "下载安装",
+      "前往下载",
+      "安全下载",
+      "去应用商店",
+      "去应用市场",
+      "安装并打开",
+      "未安装"
+    ],
+    "appStorePackages": [
+      "com.xiaomi.market",
+      "com.huawei.appmarket",
+      "com.heytap.market",
+      "com.bbk.appstore",
+      "com.android.vending",
+      "com.tencent.android.qqdownloader",
+      "com.coolapk.market",
+      "com.miui.packageinstaller",
+      "com.android.packageinstaller",
+      "com.google.android.packageinstaller"
+    ],
+    "immediateLotteryRegex": "立即抽奖",
+    "immediateLotteryPopupDelay": 1200,
+    "immediateLotteryRewardKeywords": [
+      "抽奖",
+      "机会"
+    ],
+    "immediateLotteryFallbackRepeatThreshold": 2
+  }
+}

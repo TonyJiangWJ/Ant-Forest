@@ -9,7 +9,8 @@ if (!isRunning) {
   // exit()
 }
 let contextData = {
-  mediaAllowed: false
+  mediaAllowed: false,
+  screenShareProtectionsDisabled: false
 }
 let btns = [
   {
@@ -90,6 +91,21 @@ let btns = [
         ui.textView.setText(ui.textView.getText() + "\n权限设置失败")
       }
       loadAndSetMediaButton()
+    }
+  },
+  {
+    id: 'disableScreenShareProtections',
+    text: '停用屏幕共享防护',
+    onClick: () => {
+      let targetValue = contextData.screenShareProtectionsDisabled ? '0' : '1'
+      let screenShareProtectionResult = $shizuku('settings put global disable_screen_share_protections_for_apps_and_notifications ' + targetValue)
+      ui.textView.setText(JSON.stringify(screenShareProtectionResult))
+      if (screenShareProtectionResult.code === 0) {
+        ui.textView.setText(ui.textView.getText() + "\n设置成功")
+      } else {
+        ui.textView.setText(ui.textView.getText() + "\n设置失败")
+      }
+      loadAndSetScreenShareProtectionsStatus()
     }
   },
   {
@@ -307,6 +323,7 @@ if (isRunning) {
   loadAndSetMediaButton()
   loadAndSetSecureButton()
   loadAndSetTouchBlockStatus()
+  loadAndSetScreenShareProtectionsStatus()
 }
 function isPointerEnabled () {
   // 是否开启指针位置
@@ -370,6 +387,29 @@ function loadAndSetSecureButton () {
   })
 }
 
+
+function loadAndSetScreenShareProtectionsStatus () {
+  let result = $shizuku('settings get global disable_screen_share_protections_for_apps_and_notifications')
+  if (result.code == 0) {
+    contextData.screenShareProtectionsDisabled = (result.result || '').replace(/\n/, '') == '1'
+    ui.run(() => {
+      ui.textView.setText('执行成功：' + JSON.stringify(result))
+      if (contextData.screenShareProtectionsDisabled) {
+        setEnabledStyle('disableScreenShareProtections')
+        ui.disableScreenShareProtections.setText('启用屏幕共享防护')
+      } else {
+        setDisabledStyle('disableScreenShareProtections')
+        ui.disableScreenShareProtections.setText('停用屏幕共享防护')
+      }
+    })
+  } else {
+    ui.run(() => {
+      ui.textView.setText('执行失败：' + JSON.stringify(result))
+      setDisabledStyle('disableScreenShareProtections')
+      ui.disableScreenShareProtections.setText('停用屏幕共享防护')
+    })
+  }
+}
 
 function loadAndSetTouchBlockStatus () {
   let result = $shizuku('settings get global block_untrusted_touches')

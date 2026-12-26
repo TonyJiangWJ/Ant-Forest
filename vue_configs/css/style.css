@@ -1,12 +1,118 @@
 [v-cloak] {
   display: none;
 }
+/* 模型服务编辑页局部布局，不影响其他配置页或全局 Vant。 */
+.ai-service-config-page, .agent-config-page {
+  padding: 12px;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.ai-service-config-page .ai-config-group,
+.agent-config-page .agent-config-group {
+  background: #ffffff;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+.ai-service-config-page .ai-config-group > h3 {
+  margin: 0;
+  padding: 12px 16px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #646566;
+  background: #fafafa;
+  border-bottom: 1px solid #f0f1f3;
+}
+.ai-service-config-page .van-field, .agent-config-page .van-field {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.ai-service-config-page .van-field__label, .agent-config-page .van-field__label {
+  width: 7em;
+  max-width: 42%;
+}
+.ai-service-config-page .van-button, .agent-config-page .van-button {
+  min-height: 36px;
+  height: auto;
+  max-width: 100%;
+  margin: 0 8px 8px 0;
+  padding: 6px 12px;
+  white-space: normal;
+  line-height: 1.4;
+  word-break: break-word;
+  border-radius: 6px;
+}
+.ai-service-config-page .ai-config-actions, .agent-config-page .agent-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 10px 16px 4px;
+}
+.ai-service-config-page .ai-config-footer {
+  padding: 12px 16px;
+}
+.ai-service-config-page .ai-config-footer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ai-service-config-page .ai-config-footer-actions .van-button {
+  margin: 0;
+  min-height: 42px;
+}
+.ai-service-config-page .ai-revealed-key {
+  padding: 8px 16px 12px;
+  font-size: 12px;
+  color: #323233;
+  word-break: break-all;
+}
+.ai-service-config-page .ai-config-model-list, .agent-config-page .agent-model-list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 8px 16px;
+  margin: 4px 16px 12px;
+  list-style: none;
+  border: 1px solid #ebedf0;
+  border-radius: 6px;
+  background: #fafafa;
+}
+.ai-service-config-page .ai-config-model-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid #f0f1f3;
+  min-width: 0;
+}
+.ai-service-config-page .ai-config-model-list li:last-child {
+  border-bottom: none;
+}
+.ai-service-config-page .ai-config-model-list span {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 12px 0 0;
+  font-size: 13px;
+  word-break: break-all;
+}
+.ai-service-config-page .ai-config-status, .agent-config-page .agent-model-status {
+  margin: 4px 16px 10px;
+  font-size: 13px;
+  color: #646566;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
 .root-container {
   position: relative;
   width: 100%;
   /* min-height: 755px; */
   overflow: scroll;
   background: #ffffff;
+}
+.root-container.config-search-scroll-locked {
+  overflow: hidden;
 }
 .custom-slide-button {
   min-width: 26px;
@@ -87,6 +193,99 @@
   border-radius: 2px;
 }
 
+.nav-actions {
+  display: inline-flex;
+  align-items: center;
+}
+.nav-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: #646566;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-action-button + .nav-action-button {
+  margin-left: 8px;
+}
+.nav-action-button:active {
+  background: #f2f3f5;
+}
+.nav-search-action {
+  color: #1989fa;
+  background: #ecf5ff;
+}
+.nav-search-action:active {
+  background: #d9ecff;
+}
+.icon-search {
+  font-size: 19px;
+}
+.config-search-popup {
+  max-width: 420px;
+  overflow: hidden;
+  background: #f7f8fa;
+}
+.config-search-drawer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #f7f8fa;
+}
+.config-search-drawer-header {
+  display: flex;
+  flex: 0 0 46px;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 0 12px 0 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #ebedf0;
+}
+.config-search-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #646566;
+  font-size: 20px;
+  background: transparent;
+  border: 0;
+}
+.config-search-drawer-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.config-search-result-title {
+  font-weight: 500;
+}
+.config-search-results code {
+  margin-left: 8px;
+  color: #969799;
+  font-size: 12px;
+  word-break: break-all;
+}
+.config-search-result-busy {
+  pointer-events: none;
+  opacity: 0.65;
+}
+.config-search-highlight {
+  outline: 2px solid #1989fa;
+  outline-offset: -2px;
+  background-color: rgba(25, 137, 250, 0.12) !important;
+  transition: background-color 0.25s ease;
+}
 .icon-settings {
   content: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAABmJLR0QA/wD/AP+gvaeTAAAFPklEQVRoge2aW2xUVRSGP+wFYgcUsWqsULQMClXbxFREjQ+Y+KDRB40QgzESfNIXiCQavCRGvFBpi61PXl7w+uiTFwhaTcTEYDWCEQ1qaBFjYqK0hdZ2OuPDWrv7zJkz+5yze0pN5E8mZ2b22uuyL2uvtfaBs/h/YCcwBZRCn0lg2xzqlRpDVBphPgNzqFcqLAKKwBhQE/h/of4/DtRmLfScrBkCq4F5wBFkeRmMAIPAfGBF1kLTGNIMbAUaY+hW6fOHiLbv9HlNDI9GYAuwNLF2CZEHjiNr/A/gDgftS0r3ZETb89r2jKP/OuA3pRsEWjz0jcQKrBF/67MIdCPLJIg64BOluTuC133a9iHl+wegHujEeruTZGhM0Ih+ZMM+Dkzof98ie+IK4BXgT6x3itoHVwXaf0dm71JgJXAQ66K3I07j8yyMuSxkREOgrQP4SdvGVHgJKACfAg84+D4EfInMagnxYqP6/SiwJkCbCxnT5GPIJmVwGrggoj0HvKE0I8CLwMUp+DcDfYghJWAPMgthLFEdSsCDKfhPowH4URnsctC1qTBfNFE+C2F0qQ5HKF8VqXAdsh+mEG9ypnGLyp7EbWwiPI2MyHGil9hs4XzgGNVdeWrUAgeU4dtZMEyId1XmF1S6am/ksRuuPSumDtyMdSKJ3G7SEGUecmANI9Mdh1agBziMuNZR/d6jbXEYRPZFDWJMZngNGaFnY+jqEZdaoHoYXwB6ldaFV5V+h7fWISxAwoUJ4EIHXT2wD3tI7gauR1xmA+J1XsaeG/twG7NS6Y7hGaWfB6xFTuAu7Mn6cUy/PuwJ7Ipu27CJV28MzwGl24vEYZuQwYk6OKexk+qZXRG419G3FVkyYzFGGLQhM1NAYrVqeLiKPmbAXojqZKLOU0gAtwcJEO8ClsUo1qN9exIYYdCrfbpj6PLAPcATwDvAN8iAlShP3KZhLPVZj99r344UfdZon0Me8mqw+lagakMCjGjfXIo+Oe0z7CmzTN+scnafATCyfQcvklkQCz34DOnTtXHDMLSDHvIqdAyWZQr6+yTwK1IoOKzPAeBnB+O9qthG4KuEymwM9HXhSiQsuha4GvGKywM6V2AborA5sHzc7zjiWuPQDvxDvPt9JEIXk1UOAI+6hNQq8w3Ac8B+7fxRjHLGnQ7hNqYdm0LvjuFpDsQPkPBoPVJu8irwLUCqJxO4M8E6bIgyjhh2A+Kdcki00IfMhAlR6hz8ZhyiRCFpAFePGOAKGieRmXAZEZQZF6imQl6VGwYWJ6BvRU7sQ8gZM6Lfu0jm2ZYiK+A0cJGHvlWxGhsWJImlZoobVdYossQywXwkvikBr2fFNAHeVJlfE5+7JIIJCI/id1j6IoctAnbOlNltyBmSSTnGAx3IXikCt/syaQROICPyWIwwV+YYhyZkT1TDdtXhBPFXGpHYqgz+IjojW4wt2YwiidklKfgvRwrfJpJ4j2iPuAh7C7AlBf9pLMNmjJ9RXq5chwR7JhELFrH7gfsdfDdTWcQ2acAQcGuAtkFlm4zQ++KnJWBMP3Ky78JmkweU5nLkIDTXCkWkSB1GnvJrhU7kWqEFWwScQs6bJSozszuSoDGmSDeBlDHDFcC6gPA7I3itxxYTwn1rgKewdy9G1lAWRhg0I6F9CQnnb3LQdlPdQewgPuzoQCrvxojML06bkPuJc2PoNmPvO8J4X9s2xPBoQEo/Xhc7WWEtouzBiLZftG1VRNt/DuaFgVOUh9+z+sLAbMEkTlGfWXmFYzbefAB4Cxn9MAqc2TuWs5gz/AslyrEY0l6rswAAAABJRU5ErkJggg==);
   width: 1rem;
@@ -165,14 +364,280 @@ body {
   margin: 0;
   padding: 0;
 }
-/* 禁用长按菜单 复制等 */
-* {
-  -webkit-touch-callout:none;
-  -webkit-user-select:none;
-  -khtml-user-select:none;
-  -moz-user-select:none;
-  -ms-user-select:none;
-  user-select:none;
+/* 默认禁止普通内容长按选择；根开关开启后恢复。输入框始终保持编辑能力。 */
+.root-container, .root-container * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -khtml-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+.root-container input:not([readonly]), .root-container textarea:not([readonly]),
+.root-container.allow-long-press-copy, .root-container.allow-long-press-copy * {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  -khtml-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
+}
+.root-container button, .root-container .drag-handle, .root-container .dragging * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* AI / Agent 局部布局，不覆盖传统表单。
+ * AgentHistoryView 的详情（含 Analysis）是唯一 get-container="body" 的右侧弹层；
+ * 按挂载边界匹配，显式排除搜索 Drawer，避免依赖 :has 等新 WebView 选择器。
+ */
+.ai-service-config-page,
+.agent-config-page,
+.agent-profile-editor,
+.agent-history-page,
+.agent-experience-page,
+.agent-session-analysis-card,
+.agent-editor-popup,
+body > .van-popup--right:not(.config-search-popup) {
+  --agent-label-width: 8em;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  color: #323233;
+  font-size: 14px;
+  line-height: 1.6;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+.ai-service-config-page,
+.agent-config-page,
+.agent-profile-editor,
+.agent-history-page,
+.agent-experience-page {
+  background: #f7f8fa;
+  padding-bottom: 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+/* 自定义属性沿组件树继承；不要求传统页或共享 Vant 控件增加标记。 */
+.ai-service-config-page .van-cell,
+.agent-config-page .van-cell,
+.agent-profile-editor .van-cell,
+.agent-history-page .van-cell,
+.agent-experience-page .van-cell,
+.agent-session-analysis-card .van-cell,
+.agent-editor-popup .van-cell,
+body > .van-popup--right:not(.config-search-popup) .van-cell {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.ai-service-config-page .van-field__label,
+.agent-config-page .van-field__label,
+.agent-profile-editor .van-field__label,
+.agent-history-page .van-field__label,
+.agent-experience-page .van-field__label,
+.agent-session-analysis-card .van-field__label,
+.agent-editor-popup .van-field__label,
+body > .van-popup--right:not(.config-search-popup) .van-field__label {
+  width: var(--agent-label-width, 8em);
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
+}
+.ai-service-config-page .van-cell__value,
+.agent-config-page .van-cell__value,
+.agent-profile-editor .van-cell__value,
+.agent-history-page .van-cell__value,
+.agent-experience-page .van-cell__value,
+.agent-session-analysis-card .van-cell__value,
+.agent-editor-popup .van-cell__value,
+body > .van-popup--right:not(.config-search-popup) .van-cell__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ai-service-config-page .van-field__value,
+.agent-config-page .van-field__value,
+.agent-profile-editor .van-field__value,
+.agent-history-page .van-field__value,
+.agent-experience-page .van-field__value,
+.agent-editor-popup .van-field__value,
+body > .van-popup--right:not(.config-search-popup) .van-field__value {
+  flex: 1 1 120px;
+}
+.ai-service-config-page .van-button,
+.agent-config-page .van-button,
+.agent-profile-editor .van-button,
+.agent-history-page .van-button,
+.agent-experience-page .van-button,
+.agent-session-analysis-card .van-button,
+.agent-editor-popup .van-button,
+body > .van-popup--right:not(.config-search-popup) .van-button {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: 7px 12px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.ai-service-config-page .van-button__text,
+.agent-config-page .van-button__text,
+.agent-profile-editor .van-button__text,
+.agent-history-page .van-button__text,
+.agent-experience-page .van-button__text,
+.agent-session-analysis-card .van-button__text,
+.agent-editor-popup .van-button__text,
+body > .van-popup--right:not(.config-search-popup) .van-button__text {
+  min-width: 0;
+}
+.ai-service-config-page > .van-button,
+.ai-service-config-page [data-config-anchor="cfg-ai-service-form"] > .van-button,
+.ai-service-config-page [data-config-anchor="cfg-ai-service-secret"] > .van-button,
+.agent-config-page > .van-button,
+.agent-history-page .van-button + .van-button,
+.agent-experience-page .van-button + .van-button {
+  margin: 6px 8px 6px 0;
+}
+.ai-service-config-page .van-radio-group--horizontal,
+.agent-experience-page .van-checkbox-group {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+}
+.ai-service-config-page .van-radio,
+.agent-experience-page .van-checkbox {
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 8px;
+}
+.agent-profile-editor .van-cell__title,
+.agent-history-page .van-cell__title,
+.agent-experience-page .van-cell__title,
+.agent-session-analysis-card .van-cell__title,
+body > .van-popup--right:not(.config-search-popup) .van-cell__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agent-config-page .cell-dropdown,
+.agent-profile-editor .cell-dropdown {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 120px;
+}
+.agent-config-page .van-dropdown-menu__title,
+.agent-profile-editor .van-dropdown-menu__title {
+  max-width: 100%;
+}
+.agent-profile-editor .van-collapse-item__content { padding: 12px; }
+.agent-profile-header { padding: 16px; background: #fff; border-bottom: 1px solid #ebedf0; }
+.agent-profile-header > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agent-profile-header strong { font-size: 16px; }
+.agent-profile-header small { display: block; margin-top: 5px; color: #646566; }
+.agent-profile-editor .dirty-badge { border-radius: 10px; padding: 2px 8px; color: #1989fa; background: #ecf5ff; font-size: 12px; }
+.agent-profile-editor .dirty-badge.dirty { color: #ad5700; background: #fff4e6; }
+.agent-profile-editor .agent-tag,
+.agent-editor-popup .agent-tag { margin: 3px 5px 3px 0; max-width: 100%; white-space: normal; word-break: break-word; }
+.agent-profile-editor .stage-flow { position: relative; padding: 4px 0 8px 34px; }
+.agent-profile-editor .stage-flow::before { content: ''; position: absolute; left: 16px; top: 18px; bottom: 25px; width: 2px; background: #c8e1fa; }
+.agent-profile-editor .stage-node { position: relative; min-width: 0; margin: 10px 0; }
+.agent-profile-editor .stage-number { position: absolute; left: -32px; top: 15px; z-index: 1; width: 28px; height: 28px; line-height: 28px; text-align: center; color: #fff; background: #1989fa; border-radius: 50%; font-weight: bold; }
+.agent-profile-editor .stage-node.invalid .stage-number { background: #ee0a24; }
+.agent-profile-editor .stage-node.warning .stage-number { background: #ff976a; }
+.agent-profile-editor .stage-card { min-width: 0; padding: 12px; border: 1px solid #ebedf0; border-radius: 8px; background: #fff; }
+.agent-profile-editor .stage-node.invalid .stage-card { border-color: #ee0a24; }
+.agent-profile-editor .stage-node.warning .stage-card { border-color: #ff976a; }
+.agent-profile-editor .stage-node.dragging { opacity: .65; }
+.agent-profile-editor .stage-drag-active { -webkit-user-select: none; user-select: none; }
+.agent-profile-editor .stage-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.agent-profile-editor .stage-title > * { min-width: 0; max-width: 100%; }
+.agent-profile-editor .stage-title small { color: #969799; }
+.agent-profile-editor .stage-pages { margin-top: 7px; color: #646566; font-size: 12px; }
+.agent-profile-editor .stage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.agent-profile-editor .drag-handle { flex: 0 0 38px; margin-left: auto; width: 38px; height: 36px; border: 0; border-radius: 5px; color: #1989fa; background: #ecf5ff; font-size: 20px; touch-action: none; }
+.agent-editor-popup,
+body > .van-popup--right:not(.config-search-popup) {
+  box-sizing: border-box;
+  max-height: 90vh;
+  max-height: 90dvh;
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+body > .van-popup--right:not(.config-search-popup) { max-height: 100%; max-height: 100dvh; }
+.agent-editor-popup h3 { margin: 0 0 12px; font-size: 16px; line-height: 1.5; }
+.agent-editor-popup .stage-tool-options { padding: 0 16px 8px; }
+.agent-editor-popup .stage-tool-options .van-checkbox { margin: 10px 0; }
+.agent-editor-popup .van-checkbox__label { min-width: 0; overflow-wrap: anywhere; }
+.agent-editor-popup .tag-editor { min-height: 42px; padding: 8px 16px; }
+.agent-editor-popup .common-effects,
+.agent-editor-popup .editor-button-row,
+.agent-profile-editor .editor-button-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 0; }
+/* Vant autosize 写入内联 height，max-height 仍可限制 JSON 高度；滚动留在输入自身。 */
+.agent-config-page textarea,
+.agent-profile-editor .profile-json-preview textarea,
+.agent-editor-popup textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: 40vh;
+  max-height: 40dvh;
+  /* autosize 会写入内联 overflow-y:hidden，须局部覆盖才能在限高后滚动。 */
+  overflow: auto !important;
+  font-family: monospace;
+  font-size: 12px;
+  white-space: pre;
+  word-wrap: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  -webkit-overflow-scrolling: touch;
+}
+.agent-history-page pre,
+body > .van-popup--right:not(.config-search-popup) pre,
+.agent-session-analysis-card pre {
+  max-width: 100%;
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.agent-editor-popup .json-error,
+.agent-profile-editor .validation-error .van-cell__label { color: #ee0a24; }
+.agent-profile-editor .validation-warning .van-cell__label { color: #b75b00; }
+.config-leave-dialog {
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  max-width: 360px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.config-leave-dialog .van-dialog__content {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.config-leave-dialog .van-button { flex-shrink: 0; height: auto; min-height: 44px; margin: 4px 0; padding: 10px; line-height: 1.4; white-space: normal; }
+@media (max-width: 360px) {
+  .ai-service-config-page,
+  .agent-config-page,
+  .agent-profile-editor,
+  .agent-history-page,
+  .agent-experience-page,
+  .agent-session-analysis-card,
+  .agent-editor-popup,
+  body > .van-popup--right:not(.config-search-popup) { --agent-label-width: 100%; }
+  .ai-service-config-page .van-field__label,
+  .agent-config-page .van-field__label,
+  .agent-profile-editor .van-field__label,
+  .agent-history-page .van-field__label,
+  .agent-experience-page .van-field__label,
+  .agent-editor-popup .van-field__label,
+  body > .van-popup--right:not(.config-search-popup) .van-field__label { margin-bottom: 4px; }
+  .agent-profile-editor .stage-actions { gap: 4px; }
+  .agent-profile-editor .stage-actions .van-button { padding: 6px 8px; }
 }
 
 .log-list {

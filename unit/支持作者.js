@@ -37,11 +37,11 @@ http.get('https://tonyjiang.hatimi.top/mutual-help/announcement?category=hongbao
         disposable.setAndNotify({ success: true, text: data.announcement.text })
       } else if (data.error) {
         toastLog(data.error)
-        disposable.setAndNotify({ success: false, erorr: data.error })
+        disposable.setAndNotify({ success: false, error: data.error })
       }
     } catch (e) {
       console.error('执行异常' + e)
-      disposable.setAndNotify({ success: false, erorr: '执行异常，具体见日志' })
+      disposable.setAndNotify({ success: false, error: '执行异常，具体见日志' })
     }
   }
 })

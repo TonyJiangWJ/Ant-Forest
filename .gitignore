@@ -16,3 +16,4 @@ lib/FakeWalkDataUtil.js
 *.onnx
 trainData/
 extends/PostExecution.js
+/config_data/agent_learning/api_sessions/index.json

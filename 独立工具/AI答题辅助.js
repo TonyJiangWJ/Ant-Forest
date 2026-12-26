@@ -19,11 +19,22 @@ config.not_lingering_float_window = true
 config.sea_ball_region = config.sea_ball_region || [cvt(860), cvt(1350), cvt(140), cvt(160)]
 logInfo('======加入任务队列，并关闭重复运行的脚本=======')
 runningQueueDispatcher.addRunningTask()
-let ai_type = config.ai_type || 'kimi'
-let kimi_api_key = config.kimi_api_key
-let chatgml_api_key = config.chatgml_api_key
+let aiToolCancellation = null
+let aiToolStopping = false
+let threadPool = null
+let window = null
 // 注册自动移除运行中任务
 commonFunctions.registerOnEngineRemoved(function () {
+  aiToolStopping = true
+  if (aiToolCancellation) {
+    aiToolCancellation.cancel()
+  }
+  if (threadPool) {
+    threadPool.shutdownNow()
+  }
+  if (window) {
+    window.close()
+  }
   config.resetBrightness && config.resetBrightness()
   debugInfo('校验并移除已加载的dex')
   // 移除运行中任务
@@ -49,7 +60,7 @@ importClass(java.util.concurrent.ThreadPoolExecutor)
 importClass(java.util.concurrent.TimeUnit)
 importClass(java.util.concurrent.ThreadFactory)
 importClass(java.util.concurrent.Executors)
-let threadPool = new ThreadPoolExecutor(2, 2, 60, TimeUnit.SECONDS, new LinkedBlockingQueue(16),
+threadPool = new ThreadPoolExecutor(2, 2, 60, TimeUnit.SECONDS, new LinkedBlockingQueue(16),
   new ThreadFactory({
     newThread: function (runnable) {
       let thread = Executors.defaultThreadFactory().newThread(runnable)
@@ -61,6 +72,10 @@ let threadPool = new ThreadPoolExecutor(2, 2, 60, TimeUnit.SECONDS, new LinkedBl
 let data = {
   _clickExecuting: false,
   set clickExecuting (val) {
+    if (aiToolStopping) {
+      this._clickExecuting = false
+      return
+    }
     threadPool.execute(function () {
       if (val) {
         logFloaty.logQueue.push('点击执行中，请稍等', '#888888')
@@ -82,44 +97,30 @@ let btns = [
     text: 'AI答题',
     onClick: function () {
       logFloaty.pushLog('请手动打开答题界面再执行，否则无法识别答案')
-      let key = ai_type === 'kimi' ? kimi_api_key : chatgml_api_key
-      if (!key) {
-        logFloaty.pushLog('推荐去KIMI开放平台申请API Key并在可视化配置中进行配置')
-        logFloaty.pushLog('否则免费接口这个智障AI经常性答错')
+      let aiToolCurrent = config.loadAIRequestConfig()
+      logFloaty.pushLog('当前 AI 服务：' + aiToolCurrent.provider + ' / ' + (aiToolCurrent.model || '未配置'))
+      aiToolCancellation = AiUtil.createCancellation()
+      try {
+        AiUtil.getQuestionInfo({ cancellation: aiToolCancellation })
+      } finally {
+        aiToolCancellation = null
       }
-      AiUtil.getQuestionInfo(ai_type, key)
     }
   },
   {
     id: 'change_ai',
-    text: '切换AI',
+    text: 'AI服务配置',
     onClick: function () {
-      let options = ["YQCloud", "kimi", "chatgml"]
-      let idx = dialogs.singleChoice("请选择AI类型", options, options.indexOf(ai_type))
-      toast("选择了: " + options[idx])
-      ai_type = options[idx]
-    },
-  },
-  {
-    id: 'input_key',
-    text: '输入API Key',
-    onClick: function () {
-      if (['kimi', 'chatgml'].indexOf(ai_type) === -1) {
-        logFloaty.pushLog('默认类型无需API')
+      if (!dialogs.confirm('AI 服务配置', '打开统一配置页面？保存后返回工具，下一次答题自动读取新配置。')) {
         return
       }
-      let key = ai_type === 'kimi' ? kimi_api_key : chatgml_api_key
-      let input = rawInput("请输入" + ai_type + " API Key", key);
-      if (input) {
-        if (ai_type === 'kimi') {
-          kimi_api_key = input
-        } else if (ai_type === 'chatgml') {
-          chatgml_api_key = input
-        }
-        logFloaty.pushLog('已保存 ' + ai_type + ' API Key')
-      } else {
-        logFloaty.pushErrorLog('未输入有效值')
-      }
+      let aiConfigRoot = singletonRequire('FileUtils').getCurrentWorkPath()
+      ui.run(function () {
+        engines.execScriptFile(aiConfigRoot + '/可视化配置.js', {
+          path: aiConfigRoot,
+          arguments: { aiServiceConfig: true }
+        })
+      })
     }
   },
   {
@@ -135,7 +136,7 @@ let btns = [
 warningFloaty.addText('AI答题目前只测试支持了蚂蚁庄园，蚂蚁新村和神奇海洋', { x: 100, y: config.device_height * 0.5 }, '#00ff00', 30)
 warningFloaty.addText('需要手动打开答题界面，再点击AI答题按钮', { x: 100, y: config.device_height * 0.5 + 50 }, '#00ff00', 30)
 
-let window = floaty.rawWindow(
+window = floaty.rawWindow(
   `<horizontal>
     <vertical padding="1">
    ${btns.map(btn => {
@@ -163,7 +164,7 @@ btns.forEach(btn => {
         try {
           btn.onClick()
         } catch (e) {
-          errorInfo(['点击执行异常：{}', e.message], true)
+          errorInfo('操作失败，请检查 AI 服务配置', true)
         } finally {
           data.clickExecuting = false
         }

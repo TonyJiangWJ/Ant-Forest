@@ -321,7 +321,7 @@ StrollScanner.prototype.checkAndCollectRain = function () {
     if (_widgetUtils.widgetCheck(_config.home_ui_content, 500)) {
       warnInfo('找到能量雨开始标志，但是当前依旧在个人首页')
       // 重新生成逛一逛按钮区域
-      config._regenerate_stroll_button = true
+      _config._regenerate_stroll_button = true
       return false
     }
     if (!_config.collect_rain_when_stroll) {

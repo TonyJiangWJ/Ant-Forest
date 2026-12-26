@@ -2,7 +2,7 @@
  * @Author: TonyJiangWJ
  * @Date: 2019-12-18 14:17:09
  * @Last Modified by: TonyJiangWJ
- * @Last Modified time: 2025-08-11 11:51:00
+ * @Last Modified time: 2026-04-25 16:08:42
  * @Description: 能量收集和扫描基类，负责通用方法和执行能量球收集
  */
 importClass(java.util.concurrent.LinkedBlockingQueue)
@@ -174,9 +174,21 @@ const BaseScanner = function () {
         let saveScreen = images.copy(screen, true)
         let collected = false
         if (YoloDetection.enabled) {
-          let yoloCheckList = YoloDetection.forward(screen, { confidence: _config.yolo_confidence || 0.7, filter: (result) => result.label == 'one_key' || result.label == 'collect' })
+          let yoloCheckList = YoloDetection.forward(screen, { confidence: _config.yolo_confidence || 0.7, filter: (result) => result.label == 'one_key' || result.label == 'collect' || result.label == 'shield' || result.label == 'gift' })
           debugInfo(['本次yolo模型判断一键收信息总耗时：{}ms 找到目标数：{}', new Date().getTime() - start, yoloCheckList.length])
           if (yoloCheckList && yoloCheckList.length > 0) {
+            let gift = yoloCheckList.filter(r => r.label == 'gift')[0]
+            if (gift) {
+              infoLog(['发现森林赠礼'])
+              WarningFloaty.addRectangle('森林赠礼', [gift.x - 10, gift.y - 10, gift.width + 20, gift.height + 20])
+              automator.click(gift.centerX, gift.centerY)
+              let gotItBtn = _widgetUtils.widgetGetOne('知道了', 1000)
+              if (gotItBtn) {
+                debugInfo('大礼盒需要点击知道了')
+                automator.clickCenter(gotItBtn)
+                sleep(300)
+              }
+            }
             let collect = yoloCheckList.filter(r => r.label == 'one_key')[0]
             if (collect) {
               if (limit < 3) {
@@ -189,6 +201,18 @@ const BaseScanner = function () {
               WarningFloaty.addRectangle('一键收', [collect.x - 10, collect.y - 10, collect.width + 20, collect.height + 20])
               clickOneKeyPoint(collect.centerX, collect.centerY)
               collected = true
+            } else {
+              let shield = yoloCheckList.filter(r => r.label == 'shield')[0]
+              if (shield) {
+                warnInfo(['yolo识别到保护罩，退出循环'])
+                this.isProtected = true
+                let offset = 30
+                let region = [shield.x - offset, shield.y - offset, shield.width + 2 * offset, shield.height + 2 * offset]
+                let recoginzedText = localOcrUtil.recognize(screen, region)
+                debugInfo(['识别到保护罩倒计时信息：', recoginzedText])
+                // TODO 识别保护罩倒计时信息，等待保护罩过期后重试
+                return
+              }
             }
           }
           if (!collected && !recheck) {
@@ -735,12 +759,13 @@ const BaseScanner = function () {
    */
   this.protectInfoDetect = function (name) {
     let loadMoreButton = _widgetUtils.widgetGetOne(_config.friend_load_more_content || '展开好友动态', 1000)
+    this.isProtectDetectDone = false
+    this.isProtected = false
     if (!this.is_own && _config.use_one_key_collect && _config.image_config.one_key_collect) {
+      this.isProtectDetectDone = true
       debugInfo('一键收模式下不进行保护罩校验')
       return
     }
-    this.isProtectDetectDone = false
-    this.isProtected = false
 
     if (loadMoreButton) {
       let limit = 3

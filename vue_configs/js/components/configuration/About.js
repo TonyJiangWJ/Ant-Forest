@@ -105,8 +105,7 @@ const Sponsor = {
     getDeviceId: function () {
       $nativeApi.request('getDeviceId', {}).then(resp => {
         this.deviceId = resp.deviceId
-        this.getMine()
-        this.getTotalAvailable()
+        this.getAnnouncement()
       })
     },
     getAnnouncement: function () {

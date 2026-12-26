@@ -1,0 +1,20 @@
+{
+  "taskId": "magic_species_card",
+  "name": "神奇物种万能卡 Agent 示例",
+  "enabled": true,
+  "goal": "完成神奇物种万能卡任务",
+  "maxRounds": 20,
+  "tools": [
+    "state.observe",
+    "accessibility.find",
+    "ocr.recognize",
+    "vision.recognize",
+    "action.tap",
+    "action.swipe",
+    "action.back"
+  ],
+  "prompts": {
+    "goal": "处理神奇物种任务中的弹窗、领取、抽取、使用万能卡等步骤。",
+    "success": "如果页面显示任务完成、卡片已领取或没有可继续操作项，则判断完成。"
+  }
+}
