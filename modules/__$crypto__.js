@@ -188,7 +188,7 @@ module.exports = function (runtime, global) {
     }
 
     function KeyPair (publicKey, privateKey, options) {
-        let options = Object.assign({}, options || {});
+        options = Object.assign({}, options || {});
         options.keyPair = 'public';
         this.publicKey = new Key(publicKey, options);
         options.keyPair = 'private';

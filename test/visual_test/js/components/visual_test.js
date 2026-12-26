@@ -1021,9 +1021,9 @@ let YoloCanvasViewer = {
           canvas.height = img.height
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
           ctx.strokeStyle = "green";
-          context.fillStyle = 'green';
-          if (this.detectResult && this.detectResult.length > 0) {
-            this.detectResult.forEach(result => {
+          ctx.fillStyle = 'green';
+          if (self.detectResult && self.detectResult.length > 0) {
+            self.detectResult.forEach(result => {
               let { x, y, width, height } = result
               ctx.fillText(result.label + ': ' + result.confidence.toFixed(2), x, y - 20)
               ctx.rect(x, y, width, height)

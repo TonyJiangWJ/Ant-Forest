@@ -2,7 +2,7 @@
  * @Author: NickHopps
  * @Date: 2019-01-31 22:58:00
  * @Last Modified by: TonyJiangWJ
- * @Last Modified time: 2026-03-29 09:54:06
+ * @Last Modified time: 2026-08-30 09:58:47
  * @Description: 
  */
 let { config: _config, storage_name: _storage_name } = require('../config.js')(runtime, global)
@@ -770,7 +770,7 @@ function Ant_forest () {
       return
     }
     if (YoloDetection.enabled) {
-      let result = YoloDetection.forward(screen, { confidendce: 0.7, labelRegex: 'magic_species' })
+      let result = YoloDetection.forward(screen, { confidence: 0.7, labelRegex: 'magic_species' })
       if (result && result.length > 0) {
         debugInfo(['找到了神奇物种入口：{}', JSON.stringify(result)])
         automator.click(result[0].centerX, result[0].centerY)
@@ -814,7 +814,7 @@ function Ant_forest () {
     YoloTrainHelper.saveImage(screen, '识别每日奖励')
     let collectPoint = null
     if (YoloDetection.enabled) {
-      let result = YoloDetection.forward(screen, { confidendce: 0.7, labelRegex: 'reawrd' })
+      let result = YoloDetection.forward(screen, { confidence: 0.7, labelRegex: 'reward' })
       if (result && result.length > 0) {
         collectPoint = result[0]
       } else {
@@ -949,7 +949,7 @@ function Ant_forest () {
     }
     let screen = _commonFunctions.captureScreen()
     if (screen) {
-      let ball = YoloDetection.forward(screen, { confidendce: 0.5, labelRegex: 'patrol_ball' })
+      let ball = YoloDetection.forward(screen, { confidence: 0.5, labelRegex: 'patrol_ball' })
       if (ball && ball.length > 0) {
         ball = ball[0]
         WarningFloaty.addRectangle('巡护球', [ball.x, ball.y, ball.width, ball.height])
