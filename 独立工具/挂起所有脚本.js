@@ -163,6 +163,17 @@ function createFloatyWindows () {
           floatyBtn.out_container.attr("visibility", "visible")
         }
       }, 50);
+      waitListMenu.grid.setDataSourceAdapter({
+        getItemCount: function (data) {
+          return data.length;
+        },
+        getItem: function (data, index) {
+          return data[index];
+        },
+        setDataSource: function (data) {
+          // 数据由 setDataSource 显式刷新，不注册持续扫描的数组观察器
+        }
+      });
       // 初始化菜单数据
       waitListMenu.grid.setDataSource(FIXED_ITEM_LIST.map(item => ({ // 使用常量
         text: item.text,

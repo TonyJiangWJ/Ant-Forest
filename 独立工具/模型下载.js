@@ -78,11 +78,11 @@ try {
 if (!failed && !cancel) {
   toastLog("下载完成");
   downloadDialog.setContent('下载完成')
-  let labelList = YoloDetection.checkYoloModelValid(files.path("../config_data/forest_lite.onnx.tmp"))
+  let labelList = YoloDetection.checkYoloModelValid(files.path("../config_data/forest_lite.onnx.tmp"), true)
   if (!labelList) {
     toastLog('模型格式不正确，请检查日志 或者手动下载')
   } else {
-    if (!YoloDetection.validLabels(labelList, files.path("../config_data/forest_lite.onnx.tmp"))) {
+    if (!YoloDetection.validLabels(labelList, files.path("../config_data/forest_lite.onnx.tmp"), true)) {
       toastLog('模型标签不匹配，请检查日志')
     }
     if (isEnd2EndModel) {

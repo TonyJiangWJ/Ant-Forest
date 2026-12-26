@@ -10,7 +10,6 @@ let automator = singletonRequire('Automator')
 let runningQueueDispatcher = singletonRequire('RunningQueueDispatcher')
 let YoloDetection = singletonRequire('YoloDetectionUtil')
 let TouchController = require('../lib/TouchController.js')
-let AiUtil = require('../lib/AIRequestUtil.js')
 let logFloaty = singletonRequire('LogFloaty')
 logFloaty.fontSize = 30
 let warningFloaty = singletonRequire('WarningFloaty')
